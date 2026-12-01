@@ -18,13 +18,13 @@ fun MxTextField(
     singleLine: Boolean = true,
     enabled: Boolean = true,
 ) {
-    val resolvedLabel = placeholder?.takeIf { it.isNotBlank() } ?: label
+    val resolvedLabel = label.ifBlank { placeholder.orEmpty() }
     TextField(
         value = value,
         onValueChange = onValueChange,
         modifier = modifier,
         label = resolvedLabel,
-        useLabelAsPlaceholder = placeholder != null,
+        useLabelAsPlaceholder = label.isBlank() && !placeholder.isNullOrBlank(),
         singleLine = singleLine,
         enabled = enabled,
     )
