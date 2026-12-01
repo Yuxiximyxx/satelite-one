@@ -40,12 +40,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Subscriptions
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Settings
@@ -363,9 +361,6 @@ fun AppRoot(
                                     com.interstellar.proxy.ui.pages.MainTab.Subscriptions ->
                                         com.interstellar.proxy.ui.pages.SubscriptionsPage(appViewModel)
 
-                                    com.interstellar.proxy.ui.pages.MainTab.Logs ->
-                                        com.interstellar.proxy.ui.pages.LogsPage(logsViewModel)
-
                                     com.interstellar.proxy.ui.pages.MainTab.Settings -> SettingsPage(
                                         onOpen = { sub -> push(sub) },
                                         onProxyChanged = { appViewModel.refreshProxyConfig() },
@@ -380,7 +375,6 @@ fun AppRoot(
                                     FloatingDockTab(Icons.Outlined.Home, Icons.Filled.Home, stringResource(R.string.main_tab_home)),
                                     FloatingDockTab(Icons.Outlined.Hub, Icons.Filled.Hub, stringResource(R.string.main_tab_nodes)),
                                     FloatingDockTab(Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions, stringResource(R.string.main_tab_subs)),
-                                    FloatingDockTab(Icons.Outlined.Description, Icons.Filled.Description, stringResource(R.string.main_tab_logs)),
                                     FloatingDockTab(Icons.Outlined.Settings, Icons.Filled.Settings, stringResource(R.string.main_tab_settings)),
                                 ),
                                 selectedIndex = pagerState.currentPage,

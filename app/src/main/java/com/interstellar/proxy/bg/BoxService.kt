@@ -366,7 +366,7 @@ class BoxService(private val service: Service, private val platformInterface: Pl
         val builder =
             NotificationCompat.Builder(service, channel).setShowWhen(false)
                 .setContentTitle(notification.title).setContentText(notification.body)
-                .setOnlyAlertOnce(true).setSmallIcon(R.drawable.ic_stat)
+                .setOnlyAlertOnce(true).setSmallIcon(R.drawable.ic_qs_orbit)
                 .setCategory(NotificationCompat.CATEGORY_EVENT)
                 .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
         if (!notification.subtitle.isNullOrBlank()) {

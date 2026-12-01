@@ -357,6 +357,43 @@ object Settings {
             commit()
         }
 
+    /** 最近一次出口探测成功的 IP，供通知/磁贴占位符与 IP 信息面板使用。 */
+    var lastExitIp: String
+        get() = properties.getProperty("lastExitIp", "")
+        set(value) {
+            properties.setProperty("lastExitIp", value)
+            commit()
+        }
+
+    /** 空字符串表示使用内置默认文案。 */
+    var notificationTitleTemplate: String
+        get() = properties.getProperty("notificationTitleTemplate", "")
+        set(value) {
+            properties.setProperty("notificationTitleTemplate", value)
+            commit()
+        }
+
+    var notificationBodyTemplate: String
+        get() = properties.getProperty("notificationBodyTemplate", "")
+        set(value) {
+            properties.setProperty("notificationBodyTemplate", value)
+            commit()
+        }
+
+    var tileLabelTemplate: String
+        get() = properties.getProperty("tileLabelTemplate", "")
+        set(value) {
+            properties.setProperty("tileLabelTemplate", value)
+            commit()
+        }
+
+    var tileSubtitleTemplate: String
+        get() = properties.getProperty("tileSubtitleTemplate", "")
+        set(value) {
+            properties.setProperty("tileSubtitleTemplate", value)
+            commit()
+        }
+
     fun serviceClass(): Class<*> =
         when (serviceMode) {
             "proxy" -> com.interstellar.proxy.bg.ProxyService::class.java
