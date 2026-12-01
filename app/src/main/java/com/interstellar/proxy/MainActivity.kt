@@ -91,6 +91,7 @@ import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import com.interstellar.proxy.ui.theme.InterstellarTheme
 import com.interstellar.proxy.ui.theme.MiuixThemeLayer
+import com.interstellar.proxy.ui.components.miuix.MxAppScaffold
 
 class MainActivity : ComponentActivity() {
 
@@ -203,6 +204,7 @@ fun AppRoot(
     fun push(page: SettingsSubPage) = onNavChange(nav.copy(pages = nav.pages + page))
     fun pop() = onNavChange(nav.copy(pages = nav.pages.dropLast(1)))
 
+    MxAppScaffold {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -330,6 +332,7 @@ fun AppRoot(
             // iOS tab bar
             Spacer(Modifier.navigationBarsPadding())
         }
+    }
     }
 }
 
