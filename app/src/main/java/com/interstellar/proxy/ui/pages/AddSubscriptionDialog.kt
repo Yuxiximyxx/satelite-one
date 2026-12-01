@@ -1,7 +1,5 @@
 package com.interstellar.proxy.ui.pages
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,10 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,13 +16,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.interstellar.proxy.R
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
+import com.interstellar.proxy.ui.components.miuix.MxDialog
+import com.interstellar.proxy.ui.components.miuix.MxSegmented
+import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun AddSubscriptionDialog(
@@ -38,51 +43,50 @@ fun AddSubscriptionDialog(
     loading: Boolean = false,
     onCancel: () -> Unit = {},
     error: String? = null,
+    show: Boolean = true,
 ) {
     val colors = LocalInterstellarColors.current
+    val scheme = MiuixTheme.colorScheme
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf("url") } // url | text
 
-    Dialog(onDismissRequest = { if (!loading) onDismiss() }) {
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.panelSolid)
-                .padding(18.dp),
-        ) {
-            Text(
-                stringResource(R.string.adddlg_title),
-                color = colors.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+    MxDialog(
+        show = show,
+        onDismissRequest = { if (!loading) onDismiss() },
+        title = stringResource(R.string.adddlg_title),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            MxSegmented(
+                items = listOf(
+                    stringResource(R.string.adddlg_tab_url),
+                    stringResource(R.string.adddlg_tab_text),
+                ),
+                selected = if (mode == "url") 0 else 1,
+                onSelect = { mode = if (it == 0) "url" else "text" },
+                modifier = Modifier.fillMaxWidth(),
             )
-
-            Spacer(Modifier.height(14.dp))
-
-            Row {
-                TabChip(stringResource(R.string.adddlg_tab_url), mode == "url") { mode = "url" }
-                Spacer(Modifier.width(8.dp))
-                TabChip(stringResource(R.string.adddlg_tab_text), mode == "text") { mode = "text" }
-            }
             Spacer(Modifier.height(12.dp))
 
-            Field(name, { name = it }, stringResource(R.string.adddlg_field_name_optional))
+            MxTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = stringResource(R.string.adddlg_field_name_optional),
+            )
             Spacer(Modifier.height(8.dp))
             if (mode == "url") {
                 val context = androidx.compose.ui.platform.LocalContext.current
-                OutlinedTextField(
+                MxTextField(
                     value = url,
                     onValueChange = { url = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.adddlg_url_placeholder), color = colors.textTertiary, fontSize = 12.sp) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    placeholder = stringResource(R.string.adddlg_url_placeholder),
                     trailingIcon = {
                         Text(
                             stringResource(R.string.adddlg_paste),
-                            color = colors.accent,
+                            color = scheme.primary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier
@@ -90,57 +94,36 @@ fun AddSubscriptionDialog(
                                 .clickable {
                                     runCatching {
                                         val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                                        val text = cm?.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
-                                        if (!text.isNullOrBlank()) url = text
+                                        val pasted = cm?.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                                        if (!pasted.isNullOrBlank()) url = pasted
                                     }
                                 }
                                 .padding(horizontal = 6.dp, vertical = 4.dp),
                         )
                     },
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.text,
-                        unfocusedTextColor = colors.text,
-                        focusedBorderColor = colors.primaryBorder,
-                        unfocusedBorderColor = colors.border,
-                        cursorColor = colors.primary,
-                    ),
                 )
             } else {
-                OutlinedTextField(
+                MxTextField(
                     value = text,
                     onValueChange = { text = it },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(140.dp),
-                    placeholder = {
-                        Text(
-                            stringResource(R.string.adddlg_text_placeholder),
-                            color = colors.textTertiary,
-                            fontSize = 12.sp,
-                        )
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = colors.text,
-                        unfocusedTextColor = colors.text,
-                        focusedBorderColor = colors.primaryBorder,
-                        unfocusedBorderColor = colors.border,
-                        cursorColor = colors.primary,
-                    ),
+                    placeholder = stringResource(R.string.adddlg_text_placeholder),
+                    singleLine = false,
                 )
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // modal dialogs cover page-level toasts — import failures must
-            // be readable in-place
+            // 模态对话框会盖住页面级 toast，导入失败必须在对话框内可读
             if (!loading && error != null) {
                 Text(
                     error,
                     color = colors.danger,
                     fontSize = 12.sp,
                     maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = 10.dp),
                 )
             }
@@ -148,71 +131,44 @@ fun AddSubscriptionDialog(
             val enabled = if (mode == "url") url.isNotBlank() else text.isNotBlank()
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (loading) {
                     Text(
                         stringResource(R.string.adddlg_importing),
-                        color = colors.textTertiary,
+                        color = scheme.onSurfaceVariantSummary,
                         fontSize = 13.sp,
                     )
                     Spacer(Modifier.width(12.dp))
-                    androidx.compose.material3.CircularProgressIndicator(
+                    CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = colors.primary,
+                        size = 18.dp,
                     )
                     Spacer(Modifier.width(10.dp))
-                    ActionChip(text = stringResource(R.string.adddlg_cancel), danger = true) { onCancel() }
+                    MxButton(
+                        text = stringResource(R.string.adddlg_cancel),
+                        style = MxButtonStyle.Danger,
+                        onClick = onCancel,
+                    )
                 } else {
-                    ActionChip(text = stringResource(R.string.adddlg_cancel)) { onDismiss() }
+                    MxButton(
+                        text = stringResource(R.string.adddlg_cancel),
+                        onClick = onDismiss,
+                    )
                     Spacer(Modifier.width(10.dp))
-                    ActionChip(text = stringResource(R.string.adddlg_import), primary = true) {
-                        if (enabled) {
-                            if (mode == "url") onAddUrl(name, url) else onAddText(name, text)
-                        }
-                    }
+                    MxButton(
+                        text = stringResource(R.string.adddlg_import),
+                        style = MxButtonStyle.Primary,
+                        enabled = enabled,
+                        onClick = {
+                            if (enabled) {
+                                if (mode == "url") onAddUrl(name, url) else onAddText(name, text)
+                            }
+                        },
+                    )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun TabChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = LocalInterstellarColors.current
-    androidx.compose.foundation.layout.Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) colors.primaryMuted else colors.bgDeep)
-            .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(
-            label,
-            color = if (selected) colors.primary else colors.textTertiary,
-            fontSize = 12.sp,
-        )
-    }
-}
-
-@Composable
-private fun Field(value: String, onChange: (String) -> Unit, placeholder: String) {
-    val colors = LocalInterstellarColors.current
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder, color = colors.textTertiary, fontSize = 12.sp) },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = colors.text,
-            unfocusedTextColor = colors.text,
-            focusedBorderColor = colors.primaryBorder,
-            unfocusedBorderColor = colors.border,
-            cursorColor = colors.primary,
-        ),
-    )
 }
