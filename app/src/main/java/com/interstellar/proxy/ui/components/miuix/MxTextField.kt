@@ -17,6 +17,7 @@ fun MxTextField(
     placeholder: String? = null,
     singleLine: Boolean = true,
     enabled: Boolean = true,
+    trailingIcon: @Composable (() -> Unit)? = null,
 ) {
     val resolvedLabel = label.ifBlank { placeholder.orEmpty() }
     TextField(
@@ -27,5 +28,6 @@ fun MxTextField(
         useLabelAsPlaceholder = label.isBlank() && !placeholder.isNullOrBlank(),
         singleLine = singleLine,
         enabled = enabled,
+        trailingIcon = trailingIcon,
     )
 }
