@@ -111,10 +111,15 @@ object NetProbe {
      * Falls back to direct when the proxy path fails entirely.
      */
     suspend fun probe(): Result = withContext(Dispatchers.IO) {
-        if (coreRunning()) {
-            runCatching { race(viaProxy = true) }.getOrNull()?.let { return@withContext it }
+        val result = if (coreRunning()) {
+            runCatching { race(viaProxy = true) }.getOrNull() ?: race(viaProxy = false)
+        } else {
+            race(viaProxy = false)
         }
-        race(viaProxy = false)
+        if (result.ip.isNotBlank()) {
+            com.interstellar.proxy.data.Settings.lastExitIp = result.ip
+        }
+        result
     }
 
     private suspend fun race(viaProxy: Boolean): Result = coroutineScope {

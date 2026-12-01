@@ -21,6 +21,7 @@ import com.interstellar.proxy.InterstellarApplication
 import com.interstellar.proxy.constant.Action
 import com.interstellar.proxy.constant.Status
 import com.interstellar.proxy.data.Settings
+import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.utils.CommandClient
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -58,11 +59,13 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
      */
     @Volatile
     private var released = false
+    private var lastProfileName: String = ""
+    private var lastStatusText: String = ""
 
     private val notificationBuilder by lazy {
         NotificationCompat.Builder(service, notificationChannel).setShowWhen(false).setOngoing(true)
             .setContentTitle(service.getString(R.string.app_tagline)).setOnlyAlertOnce(true)
-            .setSmallIcon(R.drawable.ic_stat)
+            .setSmallIcon(R.drawable.ic_qs_orbit)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(
                 PendingIntent.getActivity(
@@ -116,12 +119,25 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
             } else {
                 0
             }
+        lastProfileName = profileName
+        lastStatusText = service.getString(contentTextId)
+        val values = StatusCopyTemplates.snapshot(service, lastStatusText)
+        val title = StatusCopyTemplates.titleOrDefault(
+            Settings.notificationTitleTemplate,
+            values,
+            profileName.takeIf { it.isNotBlank() } ?: service.getString(R.string.app_tagline),
+        )
+        val body = StatusCopyTemplates.bodyOrDefault(
+            Settings.notificationBodyTemplate,
+            values,
+            lastStatusText,
+        )
         ServiceCompat.startForeground(
             service,
             notificationId,
             notificationBuilder
-                .setContentTitle(profileName.takeIf { it.isNotBlank() } ?: service.getString(R.string.app_tagline))
-                .setContentText(service.getString(contentTextId)).build(),
+                .setContentTitle(title)
+                .setContentText(body).build(),
             fgsType,
         )
     }
@@ -152,12 +168,23 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
 
     /** Engine-agnostic traffic line (mihomo poller calls this directly). */
     fun updateTraffic(upPerSecond: Long, downPerSecond: Long) {
+        StatusCopyTemplates.lastUpPerSecond = upPerSecond
+        StatusCopyTemplates.lastDownPerSecond = downPerSecond
         if (released || !Settings.dynamicNotification || !checkPermission()) return
-        val content =
-            Libbox.formatBytes(upPerSecond) + "/s ↑\t" + Libbox.formatBytes(downPerSecond) + "/s ↓"
+        val values = StatusCopyTemplates.snapshot(service, lastStatusText, upPerSecond, downPerSecond)
+        val title = StatusCopyTemplates.titleOrDefault(
+            Settings.notificationTitleTemplate,
+            values,
+            lastProfileName.takeIf { it.isNotBlank() } ?: service.getString(R.string.app_tagline),
+        )
+        val content = StatusCopyTemplates.bodyOrDefault(
+            Settings.notificationBodyTemplate,
+            values,
+            Libbox.formatBytes(upPerSecond) + "/s ↑\t" + Libbox.formatBytes(downPerSecond) + "/s ↓",
+        )
         InterstellarApplication.notificationManager.notify(
             notificationId,
-            notificationBuilder.setContentText(content).build(),
+            notificationBuilder.setContentTitle(title).setContentText(content).build(),
         )
     }
 

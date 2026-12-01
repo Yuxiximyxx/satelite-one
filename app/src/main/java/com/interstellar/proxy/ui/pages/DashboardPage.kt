@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,8 +66,6 @@ import com.interstellar.proxy.ui.ProbeState
 import com.interstellar.proxy.ui.components.FaceMark
 import com.interstellar.proxy.ui.components.OrbitHero
 import com.interstellar.proxy.ui.components.StatusPill
-import com.interstellar.proxy.ui.components.miuix.MxButton
-import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -110,6 +109,7 @@ fun DashboardPage(
     val proxyScope by viewModel.proxyScope.collectAsState()
     val mihomoConnectionCount by viewModel.mihomoConnectionCount.collectAsState()
     val probe by viewModel.probe.collectAsState()
+    var showIpRisk by remember { mutableStateOf(false) }
     val running = status == Status.Started
     val activeConnectionCount = connections.count { !it.closed }
     // raw configs may not name any group "proxy" — fall back to the first selector
@@ -362,36 +362,6 @@ fun DashboardPage(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            // ── 主操作：连接/断开 + 切换节点
-            // 放在内核选择下方、仪表网格上方，避免贴着 Dock / 手势条，方便点按
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                MxButton(
-                    text = when {
-                        running -> stringResource(R.string.dash_disconnect)
-                        status == Status.Starting -> stringResource(R.string.dash_starting)
-                        else -> stringResource(R.string.dash_start_proxy)
-                    },
-                    style = if (running) MxButtonStyle.Danger else MxButtonStyle.Primary,
-                    enabled = !busy && status != Status.Starting,
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (running) viewModel.stopProxy() else onStart()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                MxButton(
-                    text = stringResource(R.string.dash_switch_node),
-                    style = MxButtonStyle.Secondary,
-                    onClick = { onOpenTab(MainTab.Nodes) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
             Spacer(Modifier.height(16.dp))
 
             // ── 仪表网格：核心 / 流量曲线 / 网络探测 / 订阅
@@ -495,7 +465,14 @@ fun DashboardPage(
             ) {
                 InstrumentCard(
                     caption = stringResource(R.string.dash_caption_probe),
-                    onClick = { viewModel.probeNetwork() },
+                    onClick = {
+                        val knownIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
+                            ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
+                        if (knownIp == null && probe !is ProbeState.Running) {
+                            viewModel.probeNetwork()
+                        }
+                        showIpRisk = true
+                    },
                     modifier = Modifier.weight(1f),
                     secondary = {
                         val sp = probe
@@ -616,6 +593,16 @@ fun DashboardPage(
 
             Spacer(Modifier.height(LocalDockBottomInset.current))
         }
+        val exitIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
+            ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
+        IpRiskSheet(
+            show = showIpRisk,
+            ip = exitIp,
+            probeRunning = probe is ProbeState.Running,
+            probeError = (probe as? ProbeState.Failed)?.message,
+            onDismiss = { showIpRisk = false },
+            onRetryProbe = { viewModel.probeNetwork() },
+        )
     }
 }
 

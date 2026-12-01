@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.BuildConfig
@@ -42,11 +43,13 @@ import com.interstellar.proxy.R
 import com.interstellar.proxy.data.CustomRulesStore
 import com.interstellar.proxy.data.DnsOverridesStore
 import com.interstellar.proxy.data.Settings
+import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.data.net.AppUpdateChecker
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
+import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
@@ -70,7 +73,7 @@ fun setLanguageChangedListener(listener: () -> Unit) {
 enum class SettingsSubPage { Settings, PerApp, Connections, Logs, Rules, Dns, Proxy }
 
 /** Bottom-dock root tabs (satelite's navbar, phone layout). */
-enum class MainTab { Home, Nodes, Subscriptions, Logs, Settings }
+enum class MainTab { Home, Nodes, Subscriptions, Settings }
 
 /** hiddify-style: phone uses 2 tabs (Home/Settings); these pages push in. */
 @Composable
@@ -231,6 +234,139 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
                 desc = stringResource(R.string.settings_logs_desc),
                 onClick = { onOpen(SettingsSubPage.Logs) },
             )
+        }
+
+
+        Spacer(Modifier.height(22.dp))
+
+        // ---- 通知与快捷开关 ----
+        PrefSectionLabel(stringResource(R.string.settings_section_status_copy))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+            var dynamicNotification by remember { mutableStateOf(Settings.dynamicNotification) }
+            var titleTpl by remember { mutableStateOf(Settings.notificationTitleTemplate) }
+            var bodyTpl by remember { mutableStateOf(Settings.notificationBodyTemplate) }
+            var tileLabelTpl by remember { mutableStateOf(Settings.tileLabelTemplate) }
+            var tileSubtitleTpl by remember { mutableStateOf(Settings.tileSubtitleTemplate) }
+            PrefToggleRow(
+                title = stringResource(R.string.settings_dynamic_notification_title),
+                desc = stringResource(R.string.settings_dynamic_notification_desc),
+                checked = dynamicNotification,
+                onChange = {
+                    dynamicNotification = it
+                    Settings.dynamicNotification = it
+                },
+            )
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                MxTextField(
+                    value = titleTpl,
+                    onValueChange = {
+                        titleTpl = it
+                        Settings.notificationTitleTemplate = it
+                    },
+                    label = stringResource(R.string.settings_notification_title_tpl),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                MxTextField(
+                    value = bodyTpl,
+                    onValueChange = {
+                        bodyTpl = it
+                        Settings.notificationBodyTemplate = it
+                    },
+                    label = stringResource(R.string.settings_notification_body_tpl),
+                    singleLine = false,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                MxTextField(
+                    value = tileLabelTpl,
+                    onValueChange = {
+                        tileLabelTpl = it
+                        Settings.tileLabelTemplate = it
+                    },
+                    label = stringResource(R.string.settings_tile_label_tpl),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                MxTextField(
+                    value = tileSubtitleTpl,
+                    onValueChange = {
+                        tileSubtitleTpl = it
+                        Settings.tileSubtitleTemplate = it
+                    },
+                    label = stringResource(R.string.settings_tile_subtitle_tpl),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.settings_status_copy_placeholders),
+                    color = LocalInterstellarColors.current.textSecondary,
+                    fontSize = 12.sp,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.settings_status_copy_placeholders_desc),
+                    color = LocalInterstellarColors.current.textTertiary,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.settings_status_copy_preview),
+                    color = LocalInterstellarColors.current.textTertiary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(4.dp))
+                val previewStatus = stringResource(R.string.status_started)
+                val previewValues = StatusCopyTemplates.snapshot(context, previewStatus)
+                val previewTitle = StatusCopyTemplates.titleOrDefault(
+                    titleTpl,
+                    previewValues,
+                    stringResource(R.string.app_tagline),
+                )
+                val previewBody = StatusCopyTemplates.bodyOrDefault(
+                    bodyTpl,
+                    previewValues,
+                    if (dynamicNotification) {
+                        "${previewValues["up"]} ↑  ${previewValues["down"]} ↓"
+                    } else {
+                        previewStatus
+                    },
+                )
+                val previewTileLabel = StatusCopyTemplates.titleOrDefault(
+                    tileLabelTpl,
+                    previewValues,
+                    stringResource(R.string.app_name),
+                )
+                val previewTileSub = StatusCopyTemplates.bodyOrDefault(
+                    tileSubtitleTpl,
+                    previewValues,
+                    previewStatus,
+                )
+                Text(previewTitle, color = LocalInterstellarColors.current.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
+                Text(previewBody, color = LocalInterstellarColors.current.textSecondary, fontSize = 13.sp)
+                Spacer(Modifier.height(6.dp))
+                Text(previewTileLabel, color = LocalInterstellarColors.current.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(previewTileSub, color = LocalInterstellarColors.current.textSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.settings_status_copy_reset),
+                    color = LocalInterstellarColors.current.accent,
+                    fontSize = 13.sp,
+                    modifier = Modifier.clickable {
+                        titleTpl = ""
+                        bodyTpl = ""
+                        tileLabelTpl = ""
+                        tileSubtitleTpl = ""
+                        Settings.notificationTitleTemplate = ""
+                        Settings.notificationBodyTemplate = ""
+                        Settings.tileLabelTemplate = ""
+                        Settings.tileSubtitleTemplate = ""
+                    },
+                )
+            }
         }
 
         Spacer(Modifier.height(22.dp))

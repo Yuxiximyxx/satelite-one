@@ -4,6 +4,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.interstellar.proxy.data.ConfigStore
 import com.interstellar.proxy.data.Settings
+import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.ktx.wrapAppLocale
 
 /**
@@ -57,7 +58,21 @@ class QuickTileService : TileService() {
         val tile = qsTile ?: return
         val active = Settings.tileActive
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.subtitle = getString(if (active) com.interstellar.proxy.R.string.status_started else com.interstellar.proxy.R.string.tile_disconnected)
+        val statusText = getString(
+            if (active) com.interstellar.proxy.R.string.status_started
+            else com.interstellar.proxy.R.string.tile_disconnected,
+        )
+        val values = StatusCopyTemplates.snapshot(this, statusText)
+        tile.label = StatusCopyTemplates.titleOrDefault(
+            Settings.tileLabelTemplate,
+            values,
+            getString(com.interstellar.proxy.R.string.app_name),
+        )
+        tile.subtitle = StatusCopyTemplates.bodyOrDefault(
+            Settings.tileSubtitleTemplate,
+            values,
+            statusText,
+        )
         tile.updateTile()
     }
 
