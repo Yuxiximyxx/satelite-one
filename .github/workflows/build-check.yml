@@ -1,0 +1,102 @@
+# Phase 0 基线验证: 在 miuix-ui 分支手动触发, 从源码重建四内核后跑 assembleDebug
+# 工具链版本与 release-apk.yml 对齐(JDK 17 / Go 1.26.6 / NDK 28.0.13004108 / gomobile v0.1.12)
+# 不发版、不签名、不动 UI 代码, 只验证原版能编译并产出 debug APK artifact
+
+name: Build Check
+
+on:
+  workflow_dispatch:
+
+env:
+  SINGBOX_TAG: v1.14.0-beta.17
+  GOMOBILE_VERSION: v0.1.12
+  NDK_VERSION: 28.0.13004108
+
+jobs:
+  build:
+    name: Build debug APK (baseline check)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.6'
+          cache: false
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache libbox.aar (sing-box core)
+        id: libbox
+        uses: actions/cache@v4
+        with:
+          path: app/libs/libbox.aar
+          key: libbox-${{ env.SINGBOX_TAG }}
+
+      # app/libs/ 只含 gitignored 的 libbox.aar, checkout 不会创建该目录
+      - name: Ensure app/libs exists
+        run: mkdir -p app/libs
+
+      - name: Cache sidecar cores (mihomo cmfa + hev + xray)
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs
+          key: sidecar-v2-mihomo-v1.19.30-cmfa-hev-2.17.1-xray-v26.3.27
+
+      # 与 release-apk.yml 同一步: mihomo(cmfa 自编译) + hev(ndk-build) + xray(官方包校验解压)
+      - name: Build sidecar cores
+        run: python tools/fetch_cores.py
+
+      # 与 release-apk.yml 同一步: sing-box 用 cmd/internal/build_libbox 现编 libbox.aar
+      - name: Build sing-box core (libbox.aar)
+        if: steps.libbox.outputs.cache-hit != 'true'
+        run: |
+          SDKMANAGER="$(ls -d "${ANDROID_HOME}"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort | tail -1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::sdkmanager not found under \$ANDROID_HOME/cmdline-tools"
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --install \
+            "ndk;${NDK_VERSION}" \
+            "platforms;android-24" \
+            "platforms;android-21" > /dev/null
+          git clone --depth 1 --branch "${SINGBOX_TAG}" https://github.com/SagerNet/sing-box /tmp/sing-box
+          cd /tmp/sing-box
+          go install github.com/sagernet/gomobile/cmd/gomobile@${GOMOBILE_VERSION}
+          go install github.com/sagernet/gomobile/cmd/gobind@${GOMOBILE_VERSION}
+          go run ./cmd/internal/build_libbox
+          cp libbox.aar "${GITHUB_WORKSPACE}/app/libs/libbox.aar"
+
+      - name: Verify four cores present
+        run: |
+          echo "== libbox =="
+          ls -la app/libs/
+          echo "== jniLibs =="
+          find app/src/main/jniLibs -type f | sort
+          test -f app/libs/libbox.aar
+          for so in libmihomo.so libhev-socks5-tunnel.so libxray.so; do
+            found=$(find app/src/main/jniLibs -name "$so" | wc -l)
+            echo "$so: $found ABI(s)"
+            test "$found" -ge 1
+          done
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Upload debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: satelite-one-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
