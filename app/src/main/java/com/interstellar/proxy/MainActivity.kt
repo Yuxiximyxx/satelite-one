@@ -90,6 +90,7 @@ import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import com.interstellar.proxy.ui.theme.InterstellarTheme
+import com.interstellar.proxy.ui.theme.MiuixThemeLayer
 
 class MainActivity : ComponentActivity() {
 
@@ -131,20 +132,22 @@ class MainActivity : ComponentActivity() {
             ) {
                 androidx.compose.runtime.key(themeVersion) {
                     InterstellarTheme(themeMode = Settings.themeMode, accentId = Accents.selectedId) {
-                        AppRoot(
-                            nav = nav,
-                            onNavChange = { nav = it },
-                            requestVpnThenStart = { onReady ->
-                                val prepare = VpnService.prepare(this)
-                                android.util.Log.d("InterstellarUI", "vpn prepare=" + (prepare != null))
-                                if (prepare != null) {
-                                    pendingStart = onReady
-                                    vpnPermissionLauncher.launch(prepare)
-                                } else {
-                                    onReady()
-                                }
-                            },
-                        )
+                        MiuixThemeLayer(themeMode = Settings.themeMode) {
+                            AppRoot(
+                                nav = nav,
+                                onNavChange = { nav = it },
+                                requestVpnThenStart = { onReady ->
+                                    val prepare = VpnService.prepare(this)
+                                    android.util.Log.d("InterstellarUI", "vpn prepare=" + (prepare != null))
+                                    if (prepare != null) {
+                                        pendingStart = onReady
+                                        vpnPermissionLauncher.launch(prepare)
+                                    } else {
+                                        onReady()
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
