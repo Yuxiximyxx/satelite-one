@@ -125,7 +125,6 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
                     stringResource(R.string.settings_theme_dark),
                 ),
                 selected = listOf("system", "light", "dark").indexOf(normalizedTheme()),
-                layout = SegLayout.Below,
                 onSelect = { index ->
                     val mode = listOf("system", "light", "dark")[index]
                     themeMode = mode
@@ -141,7 +140,6 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
                     stringResource(R.string.settings_hero_orbit),
                 ),
                 selected = if (heroStyle == "orbit") 1 else 0,
-                layout = SegLayout.Trailing,
                 onSelect = { index ->
                     heroStyle = if (index == 1) "orbit" else "smiley"
                     Settings.heroStyle = heroStyle
@@ -165,7 +163,6 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
                     com.interstellar.proxy.ktx.AppLanguage.CHINESE,
                     com.interstellar.proxy.ktx.AppLanguage.ENGLISH,
                 ).indexOf(appLanguage).coerceAtLeast(0),
-                layout = SegLayout.Trailing,
                 onSelect = { index ->
                     val value = listOf(
                         com.interstellar.proxy.ktx.AppLanguage.SYSTEM,
@@ -456,8 +453,6 @@ private fun PrefToggleRow(
     }
 }
 
-private enum class SegLayout { Trailing, Below }
-
 @Composable
 private fun PrefSegRow(
     title: String,
@@ -465,41 +460,37 @@ private fun PrefSegRow(
     items: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
-    layout: SegLayout = SegLayout.Trailing,
 ) {
-    when (layout) {
-        SegLayout.Trailing -> PrefRowShell(title = title, desc = desc) {
-            MxSegmented(
-                items = items,
-                selected = selected,
-                onSelect = onSelect,
-                modifier = Modifier.width(if (items.size >= 3) 190.dp else 128.dp),
+    // 标题和说明放在分段控件上方。若放进 Row 与
+    // TabRowWithContour（内部 fillMaxWidth）并排，标题会被挤成竖排。
+    val colors = LocalInterstellarColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            title,
+            color = colors.text,
+            fontSize = 15.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        )
+        if (!desc.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                desc,
+                color = colors.textTertiary,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
             )
         }
-
-        SegLayout.Below -> Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        title,
-                        color = LocalInterstellarColors.current.text,
-                        fontSize = 15.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    )
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            MxSegmented(
-                items = items,
-                selected = selected,
-                onSelect = onSelect,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        Spacer(Modifier.height(10.dp))
+        MxSegmented(
+            items = items,
+            selected = selected,
+            onSelect = onSelect,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -639,7 +630,6 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 desc = stringResource(R.string.settings_mode_desc),
                 items = modes.map { it.second },
                 selected = modes.indexOfFirst { it.first == routingMode }.coerceAtLeast(0),
-                layout = SegLayout.Below,
                 onSelect = { i -> viewModel.setClashMode(modes[i].first) },
             )
         }

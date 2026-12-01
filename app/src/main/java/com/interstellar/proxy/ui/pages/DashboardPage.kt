@@ -363,6 +363,36 @@ fun DashboardPage(
 
             Spacer(Modifier.height(12.dp))
 
+            // ── 主操作：连接/断开 + 切换节点
+            // 放在内核选择下方、仪表网格上方，避免贴着 Dock / 手势条，方便点按
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MxButton(
+                    text = when {
+                        running -> stringResource(R.string.dash_disconnect)
+                        status == Status.Starting -> stringResource(R.string.dash_starting)
+                        else -> stringResource(R.string.dash_start_proxy)
+                    },
+                    style = if (running) MxButtonStyle.Danger else MxButtonStyle.Primary,
+                    enabled = !busy && status != Status.Starting,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (running) viewModel.stopProxy() else onStart()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                MxButton(
+                    text = stringResource(R.string.dash_switch_node),
+                    style = MxButtonStyle.Secondary,
+                    onClick = { onOpenTab(MainTab.Nodes) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Spacer(Modifier.height(16.dp))
+
             // ── 仪表网格：核心 / 流量曲线 / 网络探测 / 订阅
             val down = Libbox.formatBytes(speed.downlinkPerSecond)
             val up = Libbox.formatBytes(speed.uplinkPerSecond)
@@ -583,37 +613,7 @@ fun DashboardPage(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            // ── 主操作：连接/断开 + 切换节点
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                MxButton(
-                    text = when {
-                        running -> stringResource(R.string.dash_disconnect)
-                        status == Status.Starting -> stringResource(R.string.dash_starting)
-                        else -> stringResource(R.string.dash_start_proxy)
-                    },
-                    style = if (running) MxButtonStyle.Danger else MxButtonStyle.Primary,
-                    enabled = !busy && status != Status.Starting,
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (running) viewModel.stopProxy() else onStart()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                MxButton(
-                    text = stringResource(R.string.dash_switch_node),
-                    style = MxButtonStyle.Secondary,
-                    onClick = { onOpenTab(MainTab.Nodes) },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 }
