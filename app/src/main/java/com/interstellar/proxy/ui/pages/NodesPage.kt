@@ -3,6 +3,7 @@ package com.interstellar.proxy.ui.pages
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -33,7 +34,6 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -57,11 +57,11 @@ import com.interstellar.proxy.data.SubscriptionRepository
 import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.config.ConfigBuilder
 import com.interstellar.proxy.ui.AppViewModel
-import com.interstellar.proxy.ui.components.IosSwitch
-import com.interstellar.proxy.ui.components.PageHeader
-import com.interstellar.proxy.ui.components.SegmentedControl
-import com.interstellar.proxy.ui.components.glassSurface
-import com.interstellar.proxy.ui.components.pressableClick
+import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
+import com.interstellar.proxy.ui.components.miuix.MxSegmented
+import com.interstellar.proxy.ui.components.miuix.MxSwitch
+import com.interstellar.proxy.ui.components.miuix.MxTopBar
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 
@@ -186,7 +186,7 @@ fun NodesPage(viewModel: AppViewModel) {
             activeSub != null -> activeSub.name
             else -> null
         }
-        PageHeader(kicker = "NODES", title = stringResource(R.string.nodes_title), titleNote = subNote)
+        MxTopBar(kicker = "NODES", title = stringResource(R.string.nodes_title), titleNote = subNote)
 
         val liveItems = remember(currentTab) {
             currentTab?.items ?: emptyList()
@@ -321,7 +321,7 @@ fun NodesPage(viewModel: AppViewModel) {
                     fontSize = 12.sp,
                 )
             }
-            IosSwitch(
+            MxSwitch(
                 checked = splitRules.masterEnabled,
                 onChange = { viewModel.setSplitRulesEnabled(it) },
             )
@@ -377,7 +377,7 @@ fun NodesPage(viewModel: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            SegmentedControl(
+            MxSegmented(
                 items = listOf(
                     stringResource(R.string.nodes_sort_delay),
                     stringResource(R.string.nodes_sort_name),
@@ -393,7 +393,7 @@ fun NodesPage(viewModel: AppViewModel) {
                     .size(38.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (gridView) colors.primaryMuted else colors.panel)
-                    .pressableClick { viewModel.setNodesGridView(!gridView) },
+                    .clickable { viewModel.setNodesGridView(!gridView) },
             ) {
                 Icon(
                     imageVector = if (gridView) Icons.Filled.ViewAgenda else Icons.Filled.GridView,
@@ -409,7 +409,7 @@ fun NodesPage(viewModel: AppViewModel) {
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .background(colors.primaryMuted)
-                    .pressableClick {
+                    .clickable {
                         if (!testRunning) {
                             preRunDelays = delays
                             pendingTags = nodeItems.map { it.tag }.toSet()
@@ -464,7 +464,7 @@ fun NodesPage(viewModel: AppViewModel) {
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (pinging) colors.primaryMuted else colors.bgDeep)
-                    .pressableClick {
+                    .clickable {
                         if (!testRunning) {
                             preRunDelays = delays
                             pendingTags = nodeItems.map { it.tag }.toSet()
@@ -647,7 +647,6 @@ private fun NodeRow(
     onLongPress: () -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
-    val light = 0.2126f * colors.bg.red + 0.7152f * colors.bg.green + 0.0722f * colors.bg.blue > 0.5f
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -658,7 +657,7 @@ private fun NodeRow(
                         .background(colors.primaryMuted)
                         .border(1.dp, colors.primaryBorder, RoundedCornerShape(14.dp))
                 } else {
-                    Modifier.glassSurface(14.dp, light, colors.panelTop, colors.panelBottom, colors.border)
+                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                 },
             )
             .combinedClickable(
@@ -733,7 +732,6 @@ private fun NodeGridCell(
     onLongPress: () -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
-    val light = 0.2126f * colors.bg.red + 0.7152f * colors.bg.green + 0.0722f * colors.bg.blue > 0.5f
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -745,7 +743,7 @@ private fun NodeGridCell(
                         .background(colors.primaryMuted)
                         .border(1.dp, colors.primaryBorder, RoundedCornerShape(14.dp))
                 } else {
-                    Modifier.glassSurface(14.dp, light, colors.panelTop, colors.panelBottom, colors.border)
+                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                 },
             )
             .combinedClickable(
@@ -821,23 +819,19 @@ private fun NodeGridCell(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NodeDetailSheet(item: NodeEntry, onDismiss: () -> Unit) {
     val colors = LocalInterstellarColors.current
-    ModalBottomSheet(
+    MxBottomSheet(
+        show = true,
         onDismissRequest = onDismiss,
-        containerColor = colors.panelSolid,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        title = stringResource(R.string.nodes_detail_title),
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 26.dp),
+                .padding(bottom = 10.dp),
         ) {
-            Text(stringResource(R.string.nodes_detail_title), color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(14.dp))
             DetailRow(stringResource(R.string.nodes_detail_name), item.tag)
             item.source?.let { DetailRow(stringResource(R.string.nodes_detail_source), it) }
             DetailRow(stringResource(R.string.nodes_detail_delay), when {
@@ -1083,7 +1077,7 @@ private fun GroupTabRow(
                         if (selected) colors.primaryBorder else colors.border,
                         RoundedCornerShape(50),
                     )
-                    .pressableClick { onSelect(tab.tag) }
+                    .clickable { onSelect(tab.tag) }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Text(
