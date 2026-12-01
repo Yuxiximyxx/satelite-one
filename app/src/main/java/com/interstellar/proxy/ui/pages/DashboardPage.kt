@@ -63,14 +63,14 @@ import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.ConnectionsViewModel
 import com.interstellar.proxy.ui.ProbeState
 import com.interstellar.proxy.ui.components.FaceMark
-import com.interstellar.proxy.ui.components.GlassButton
-import com.interstellar.proxy.ui.components.GlassButtonStyle
-import com.interstellar.proxy.ui.components.GlassCard
 import com.interstellar.proxy.ui.components.OrbitHero
-import com.interstellar.proxy.ui.components.SegmentedControl
 import com.interstellar.proxy.ui.components.StatusPill
-import com.interstellar.proxy.ui.components.glassSurface
-import com.interstellar.proxy.ui.components.pressableClick
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
+import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxSegmented
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedCountryName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
@@ -245,7 +245,7 @@ fun DashboardPage(
                 modifier = Modifier
                     .then(if (picking) Modifier.graphicsLayer { alpha = pickPulse } else Modifier)
                     .clip(RoundedCornerShape(8.dp))
-                    .pressableClick { onOpenTab(MainTab.Nodes) }
+                    .clickable { onOpenTab(MainTab.Nodes) }
                     .padding(horizontal = 12.dp, vertical = 4.dp),
             )
 
@@ -347,7 +347,7 @@ fun DashboardPage(
                     letterSpacing = 1.sp,
                     modifier = Modifier.width(30.dp),
                 )
-                SegmentedControl(
+                MxSegmented(
                     items = coreOrder.map { it.displayName },
                     selected = coreOrder.indexOf(coreKind).coerceAtLeast(0),
                     onSelect = { i ->
@@ -590,13 +590,13 @@ fun DashboardPage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                GlassButton(
+                MxButton(
                     text = when {
                         running -> stringResource(R.string.dash_disconnect)
                         status == Status.Starting -> stringResource(R.string.dash_starting)
                         else -> stringResource(R.string.dash_start_proxy)
                     },
-                    style = if (running) GlassButtonStyle.Danger else GlassButtonStyle.Primary,
+                    style = if (running) MxButtonStyle.Danger else MxButtonStyle.Primary,
                     enabled = !busy && status != Status.Starting,
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -604,9 +604,9 @@ fun DashboardPage(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                GlassButton(
+                MxButton(
                     text = stringResource(R.string.dash_switch_node),
-                    style = GlassButtonStyle.Secondary,
+                    style = MxButtonStyle.Secondary,
                     onClick = { onOpenTab(MainTab.Nodes) },
                     modifier = Modifier.weight(1f),
                 )
@@ -618,27 +618,19 @@ fun DashboardPage(
     }
 }
 
-/** 玻璃圆角图标按钮（顶栏）。 */
+/** 顶栏图标按钮。 */
 @Composable
 private fun GlassIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
-    val colors = LocalInterstellarColors.current
-    val light = 0.2126f * colors.bg.red + 0.7152f * colors.bg.green + 0.0722f * colors.bg.blue > 0.5f
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .glassSurface(50.dp, light, colors.panelTop, colors.panelBottom, colors.border)
-            .pressableClick(onClick),
-    ) {
+    val scheme = MiuixTheme.colorScheme
+    IconButton(onClick = onClick) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = colors.textSecondary,
+            tint = scheme.onSurfaceVariantSummary,
             modifier = Modifier.size(19.dp),
         )
     }
@@ -667,7 +659,7 @@ private fun InstrumentCard(
     content: @Composable () -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
-    GlassCard(
+    MxCard(
         modifier = modifier
             .height(InstrumentCardHeight)
             .fillMaxWidth(),
@@ -720,7 +712,7 @@ private fun SmartStatusLine(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .pressableClick(onClick = onClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     ) {
         Text(
