@@ -20,7 +20,7 @@ import top.yukonga.miuix.kmp.theme.ThemeController
  * for migration work, so there is nowhere sanctioned to persist a
  * runtime toggle. Flip [USE_MIUIIX] and rebuild to switch.
  */
-const val USE_MIUIIX = false
+const val USE_MIUIIX = true
 
 /**
  * Wraps [content] in miuix's theme when [USE_MIUIIX] is on, and passes
