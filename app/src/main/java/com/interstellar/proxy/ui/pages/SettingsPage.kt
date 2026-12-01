@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,12 +43,11 @@ import com.interstellar.proxy.data.CustomRulesStore
 import com.interstellar.proxy.data.DnsOverridesStore
 import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.net.AppUpdateChecker
-import com.interstellar.proxy.ui.components.GlassCard
-import com.interstellar.proxy.ui.components.IosSectionFooter
-import com.interstellar.proxy.ui.components.IosSwitch
-import com.interstellar.proxy.ui.components.PageHeader
-import com.interstellar.proxy.ui.components.SegmentedControl
-import com.interstellar.proxy.ui.components.pressableClick
+import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
+import com.interstellar.proxy.ui.components.miuix.MxSegmented
+import com.interstellar.proxy.ui.components.miuix.MxSwitch
+import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
@@ -110,11 +110,11 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        PageHeader(kicker = "PREFERENCES", title = stringResource(R.string.settings_title))
+        MxTopBar(kicker = "PREFERENCES", title = stringResource(R.string.settings_title))
 
         // ---- 外观 ----
         PrefSectionLabel(stringResource(R.string.settings_section_appearance))
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             var heroStyle by remember { mutableStateOf(Settings.heroStyle) }
             PrefSegRow(
                 title = stringResource(R.string.settings_theme_title),
@@ -185,7 +185,7 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
 
         // ---- 分流 ----
         PrefSectionLabel(stringResource(R.string.settings_section_split))
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_per_app_title),
                 desc = stringResource(R.string.settings_per_app_desc),
@@ -227,7 +227,7 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
 
         // ---- 诊断 ----
         PrefSectionLabel(stringResource(R.string.settings_section_diagnostics))
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_logs),
                 desc = stringResource(R.string.settings_logs_desc),
@@ -256,7 +256,7 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
             lifecycleOwner?.lifecycle?.addObserver(observer)
             onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
         }
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_battery_title),
                 desc = if (batteryIgnored) {
@@ -395,7 +395,7 @@ private fun CapsuleAction(text: String, accent: androidx.compose.ui.graphics.Col
             .clip(RoundedCornerShape(50))
             .background(accent.copy(alpha = 0.13f))
             .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(50))
-            .pressableClick { onClick() }
+            .clickable { onClick() }
             .padding(horizontal = 16.dp, vertical = 7.dp),
     ) {
         Text(
@@ -419,7 +419,7 @@ private fun PrefRowShell(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.pressableClick(onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -452,7 +452,7 @@ private fun PrefToggleRow(
     onChange: (Boolean) -> Unit,
 ) {
     PrefRowShell(title = title, desc = desc) {
-        IosSwitch(checked = checked, onChange = onChange)
+        MxSwitch(checked = checked, onChange = onChange)
     }
 }
 
@@ -469,7 +469,7 @@ private fun PrefSegRow(
 ) {
     when (layout) {
         SegLayout.Trailing -> PrefRowShell(title = title, desc = desc) {
-            SegmentedControl(
+            MxSegmented(
                 items = items,
                 selected = selected,
                 onSelect = onSelect,
@@ -493,7 +493,7 @@ private fun PrefSegRow(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            SegmentedControl(
+            MxSegmented(
                 items = items,
                 selected = selected,
                 onSelect = onSelect,
@@ -574,7 +574,7 @@ private fun AccentDot(preset: Accents.Preset, selected: Boolean, modifier: Modif
     val light = 0.2126f * colors.bg.red + 0.7152f * colors.bg.green + 0.0722f * colors.bg.blue > 0.5f
     Box(
         modifier = modifier
-            .pressableClick { Accents.select(preset.id) },
+            .clickable { Accents.select(preset.id) },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -628,7 +628,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
 
         // ---- 路由模式 ----
         PrefSectionLabel(stringResource(R.string.settings_routing_mode))
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             val modes = listOf(
                 "rule" to stringResource(R.string.settings_mode_rule),
                 "global" to stringResource(R.string.settings_mode_global),
@@ -643,13 +643,13 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 onSelect = { i -> viewModel.setClashMode(modes[i].first) },
             )
         }
-        IosSectionFooter(stringResource(R.string.settings_routing_mode_footer))
+        MxSectionFooter(stringResource(R.string.settings_routing_mode_footer))
 
         Spacer(Modifier.height(22.dp))
 
         // ---- 规则细则 ----
         PrefSectionLabel(stringResource(R.string.settings_rule_details))
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             var bypassLan by remember { mutableStateOf(Settings.bypassLanEnabled) }
             var bypassCn by remember { mutableStateOf(Settings.bypassCnEnabled) }
             var overseasProxy by remember { mutableStateOf(Settings.overseasProxyEnabled) }
@@ -721,13 +721,13 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 },
             )
         }
-        IosSectionFooter(stringResource(R.string.settings_whitelist_mode_footer))
+        MxSectionFooter(stringResource(R.string.settings_whitelist_mode_footer))
 
         Spacer(Modifier.height(22.dp))
 
         // ---- 规则入口 ----
         PrefSectionLabel(stringResource(R.string.settings_subpage_rules))
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             val ruleOn = com.interstellar.proxy.data.SimpleRulesStore.rules.count { it.enabled }
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_rules),
@@ -740,13 +740,13 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 onClick = { onOpen(SettingsSubPage.Rules) },
             )
         }
-        IosSectionFooter(stringResource(R.string.settings_custom_rules_footer))
+        MxSectionFooter(stringResource(R.string.settings_custom_rules_footer))
 
         Spacer(Modifier.height(22.dp))
 
         // ---- 规则文件 ----
         PrefSectionLabel(stringResource(R.string.settings_rule_files))
-        GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             val updating by viewModel.ruleFilesUpdating.collectAsState()
             PrefRowShell(
                 title = stringResource(R.string.settings_rule_files_update_title),
@@ -771,7 +771,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             }
         }
         val updatedAt = Settings.ruleFilesUpdatedAt
-        IosSectionFooter(
+        MxSectionFooter(
             stringResource(R.string.settings_rule_files_footer) +
                 if (updatedAt > 0) {
                     stringResource(
