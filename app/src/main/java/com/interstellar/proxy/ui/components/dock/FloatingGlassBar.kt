@@ -180,7 +180,7 @@ private fun DrawScope.drawDockHalo(haloBase: Color) {
 fun FloatingGlassBar(
     backdrop: LayerBackdrop,
     items: List<FloatingDockTab>,
-    selected: Int,
+    selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     glass: Boolean = true,
@@ -211,7 +211,7 @@ fun FloatingGlassBar(
     val slotWidthPx = with(density) { slotWidth.toPx() }
     val dockWidthPx = with(density) { dockWidth.toPx() }
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val selectedIndex = selected.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+    val selectedIndex = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
 
     // ── 拖动系统（泥坛 MainTabDock 同构，弹簧参数见类注释）──
     val animationScope = rememberCoroutineScope()

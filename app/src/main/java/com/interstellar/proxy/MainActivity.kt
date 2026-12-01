@@ -383,7 +383,7 @@ fun AppRoot(
                                     FloatingDockTab(Icons.Outlined.Description, Icons.Filled.Description, stringResource(R.string.main_tab_logs)),
                                     FloatingDockTab(Icons.Outlined.Settings, Icons.Filled.Settings, stringResource(R.string.main_tab_settings)),
                                 ),
-                                selected = pagerState.currentPage,
+                                selectedIndex = pagerState.currentPage,
                                 onSelect = { i -> jumpTo(tabs[i]) },
                                 modifier = Modifier.align(Alignment.BottomCenter),
                                 glass = true,
