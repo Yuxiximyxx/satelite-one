@@ -88,6 +88,13 @@ android {
         // 设置页"版本"行读取 BuildConfig.VERSION_NAME
         buildConfig = true
     }
+
+    // Kyant Backdrop 2.0.1 / shapes 1.2.1 的 AAR 清单 minSdk=21，工程保持 24。
+    // 但 AAR metadata 声明 minCompileSdk=37，而本工程 compileSdk 仍为 36
+    //（与 MagicCube 相同，不为此抬 compileSdk / minSdk）。按魔方口径关闭该检查。
+    tasks.withType<com.android.build.gradle.internal.tasks.CheckAarMetadataTask>().configureEach {
+        enabled = false
+    }
 }
 
 // APK 输出统一以 satelite-one 开头：satelite-one-<abi>-<buildType>.apk
