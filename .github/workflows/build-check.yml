@@ -6,6 +6,11 @@ name: Build Check
 
 on:
   workflow_dispatch:
+  # workflow_dispatch 需 workflow 在默认分支注册, fork 的 main 是上游基线不动,
+  # 故另加 miuix-ui 分支 push 触发(提交级验证), 效果等同手动触发
+  push:
+    branches:
+      - miuix-ui
 
 env:
   SINGBOX_TAG: v1.14.0-beta.17
