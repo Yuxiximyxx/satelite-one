@@ -82,10 +82,8 @@ import com.interstellar.proxy.ui.pages.SettingsPage
 import com.interstellar.proxy.ui.pages.SettingsSubPage
 import com.interstellar.proxy.ui.pages.setLanguageChangedListener
 import com.interstellar.proxy.ui.pages.setThemeChangedListener
-import com.interstellar.proxy.ui.components.AmbientGlow
-import com.interstellar.proxy.ui.components.DockItem
-import com.interstellar.proxy.ui.components.GlassDock
-import com.interstellar.proxy.ui.components.glassSurface
+import com.interstellar.proxy.ui.components.miuix.MxDock
+import com.interstellar.proxy.ui.components.miuix.MxDockItem
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
@@ -210,8 +208,6 @@ fun AppRoot(
             .fillMaxSize()
             .background(colors.bg),
     ) {
-        // ambient accent wash behind the whole console
-        AmbientGlow()
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -313,13 +309,13 @@ fun AppRoot(
                                     )
                                 }
                             }
-                            GlassDock(
+                            MxDock(
                                 items = listOf(
-                                    DockItem(stringResource(R.string.main_tab_home), Icons.Outlined.Home, Icons.Filled.Home),
-                                    DockItem(stringResource(R.string.main_tab_nodes), Icons.Outlined.Hub, Icons.Filled.Hub),
-                                    DockItem(stringResource(R.string.main_tab_subs), Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions),
-                                    DockItem(stringResource(R.string.main_tab_logs), Icons.Outlined.Description, Icons.Filled.Description),
-                                    DockItem(stringResource(R.string.main_tab_settings), Icons.Outlined.Settings, Icons.Filled.Settings),
+                                    MxDockItem(stringResource(R.string.main_tab_home), Icons.Outlined.Home, Icons.Filled.Home),
+                                    MxDockItem(stringResource(R.string.main_tab_nodes), Icons.Outlined.Hub, Icons.Filled.Hub),
+                                    MxDockItem(stringResource(R.string.main_tab_subs), Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions),
+                                    MxDockItem(stringResource(R.string.main_tab_logs), Icons.Outlined.Description, Icons.Filled.Description),
+                                    MxDockItem(stringResource(R.string.main_tab_settings), Icons.Outlined.Settings, Icons.Filled.Settings),
                                 ),
                                 selected = pagerState.currentPage,
                                 onSelect = { i -> jumpTo(tabs[i]) },
@@ -343,37 +339,30 @@ private fun SubPageContainer(
     onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val colors = LocalInterstellarColors.current
+    val scheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     androidx.activity.compose.BackHandler { onBack() }
     Column(modifier = Modifier.fillMaxSize()) {
-        val light = 0.2126f * colors.bg.red + 0.7152f * colors.bg.green + 0.0722f * colors.bg.blue > 0.5f
-        // floating glass capsule header
-        Box(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .heightIn(min = 46.dp)
-                .clip(RoundedCornerShape(50))
-                .glassSurface(50.dp, light, colors.panelTop, colors.panelBottom, colors.border)
-                .padding(horizontal = 6.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .heightIn(min = 46.dp),
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.main_back),
-                tint = colors.accent,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .clip(RoundedCornerShape(50))
-                    .clickable { onBack() }
-                    .padding(10.dp)
-                    .size(20.dp),
-            )
+            top.yukonga.miuix.kmp.basic.IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.main_back),
+                    tint = scheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
             Text(
                 title,
-                color = colors.text,
+                color = scheme.onBackground,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
             )
         }
         Box(modifier = Modifier.weight(1f)) {
