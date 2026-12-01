@@ -15,18 +15,19 @@ data class MxDockItem(
 
 /**
  * 对应旧 GlassDock：底部 2–5 项导航。底层换成 miuix [NavigationBar]。
- * 系统栏留白仍由外层处理，这里关闭 defaultWindowInsetsPadding。
+ * 开启 defaultWindowInsetsPadding，让 Dock 背景延伸进导航条区域，
+ * 图标和文字落在 navigationBars 之上，避免被手势条挡住。
  */
 @Composable
 fun MxDock(
-    items: List<MxDockItem>,
+    items: List<MxDockItem],
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     NavigationBar(
         modifier = modifier,
-        defaultWindowInsetsPadding = false,
+        defaultWindowInsetsPadding = true,
         showDivider = true,
     ) {
         items.forEachIndexed { index, item ->

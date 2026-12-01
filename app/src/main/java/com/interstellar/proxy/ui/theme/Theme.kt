@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 
 /**
  * "Aerospace glass + mission console" design language, ported from
@@ -147,12 +146,11 @@ fun InterstellarTheme(
         val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark
+        // 边到边：系统栏透明，内容延伸到后方；图标深浅仍跟主题走
         @Suppress("DEPRECATION")
         runCatching {
-            interstellarColors(dark, accentId).bg.toArgb().let {
-                window.statusBarColor = it
-                window.navigationBarColor = it
-            }
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
         }
     }
 

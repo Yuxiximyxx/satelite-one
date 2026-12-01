@@ -374,7 +374,9 @@ fun NodesPage(viewModel: AppViewModel) {
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 2.dp),
         ) {
             MxSegmented(
                 items = listOf(
@@ -389,7 +391,7 @@ fun NodesPage(viewModel: AppViewModel) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(36.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (gridView) colors.primaryMuted else colors.panel)
                     .clickable { viewModel.setNodesGridView(!gridView) },
@@ -416,7 +418,7 @@ fun NodesPage(viewModel: AppViewModel) {
                         // group tab → its own group; main tab → whole pool
                         viewModel.urlTest(if (isMainTab) null else currentTab?.tag, testScopeTags)
                     }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 if (testActive) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -470,7 +472,7 @@ fun NodesPage(viewModel: AppViewModel) {
                         }
                         viewModel.tcpPingPool(testScopeTags)
                     }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 if (pinging) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -585,7 +587,7 @@ fun NodesPage(viewModel: AppViewModel) {
                     columns = GridCells.Fixed(columns),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 12.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                 items(displayed, key = { it.tag }) { item ->
@@ -607,7 +609,7 @@ fun NodesPage(viewModel: AppViewModel) {
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(bottom = 12.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
