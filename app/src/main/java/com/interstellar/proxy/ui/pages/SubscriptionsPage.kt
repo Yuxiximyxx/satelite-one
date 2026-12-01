@@ -26,10 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -52,14 +53,16 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.SubscriptionRepository
 import com.interstellar.proxy.data.UpdateWorker
 import com.interstellar.proxy.ui.AppViewModel
-import com.interstellar.proxy.ui.components.IosCard
-import com.interstellar.proxy.ui.components.IosSectionFooter
-import com.interstellar.proxy.ui.components.IosSectionLabel
-import com.interstellar.proxy.ui.components.IosToggleRow
-import com.interstellar.proxy.ui.components.PageHeader
-import com.interstellar.proxy.ui.components.SegmentedControl
-import com.interstellar.proxy.ui.components.iosPressable
-import com.interstellar.proxy.ui.components.pressableClick
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
+import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxDialog
+import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
+import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
+import com.interstellar.proxy.ui.components.miuix.MxSegmented
+import com.interstellar.proxy.ui.components.miuix.MxTextField
+import com.interstellar.proxy.ui.components.miuix.MxToggleRow
+import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
@@ -93,7 +96,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            PageHeader(
+            MxTopBar(
                 kicker = "SUBSCRIPTIONS",
                 title = stringResource(R.string.subs_title),
                 trailing = {
@@ -104,15 +107,15 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                         fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
-                            .iosPressable { showAdd = true }
+                            .clickable { showAdd = true }
                             .padding(horizontal = 14.dp, vertical = 9.dp),
                     )
                 },
             )
 
-            IosSectionLabel(stringResource(R.string.subs_config_mode_section))
-            IosCard(modifier = Modifier.fillMaxWidth()) {
-                IosToggleRow(
+            MxSectionLabel(stringResource(R.string.subs_config_mode_section))
+            MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                MxToggleRow(
                     title = stringResource(R.string.subs_use_raw_config_title),
                     subtitle = when {
                         useRawConfig -> stringResource(R.string.subs_use_raw_config_on)
@@ -122,14 +125,14 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     onChange = { viewModel.setUseRawConfig(it) },
                 )
             }
-            IosSectionFooter(
+            MxSectionFooter(
                 stringResource(R.string.subs_use_raw_config_footer),
             )
 
             Spacer(Modifier.height(8.dp))
-            IosSectionLabel(stringResource(R.string.subs_mix_section))
-            IosCard(modifier = Modifier.fillMaxWidth()) {
-                IosToggleRow(
+            MxSectionLabel(stringResource(R.string.subs_mix_section))
+            MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                MxToggleRow(
                     title = stringResource(R.string.subs_mix_title),
                     subtitle = when {
                         useRawConfig -> stringResource(R.string.subs_mix_unavailable)
@@ -141,13 +144,13 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     onChange = { viewModel.setMixEnabled(it) },
                 )
             }
-            IosSectionFooter(stringResource(R.string.subs_mix_footer))
+            MxSectionFooter(stringResource(R.string.subs_mix_footer))
 
             Spacer(Modifier.height(8.dp))
-            IosSectionLabel(stringResource(R.string.subs_auto_update_section))
-            IosCard(modifier = Modifier.fillMaxWidth()) {
+            MxSectionLabel(stringResource(R.string.subs_auto_update_section))
+            MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                 Column {
-                    IosToggleRow(
+                    MxToggleRow(
                         title = stringResource(R.string.subs_auto_update_title),
                         checked = autoUpdate,
                         onChange = {
@@ -158,7 +161,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     )
                     if (autoUpdate) {
                         Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                            SegmentedControl(
+                            MxSegmented(
                                 items = listOf(
                                     stringResource(R.string.subs_interval_hourly),
                                     stringResource(R.string.subs_interval_6h),
@@ -177,10 +180,10 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     }
                 }
             }
-            IosSectionFooter(stringResource(R.string.subs_auto_update_footer))
+            MxSectionFooter(stringResource(R.string.subs_auto_update_footer))
 
             Spacer(Modifier.height(8.dp))
-            IosSectionLabel(stringResource(R.string.subs_list_section))
+            MxSectionLabel(stringResource(R.string.subs_list_section))
 
             if (subscriptions.isEmpty()) {
                 EmptyHint(text = stringResource(R.string.subs_empty_hint))
@@ -188,10 +191,10 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     subscriptions.forEach { sub ->
                         val isActive = !mixEnabled && sub.id == activeId
-                        IosCard(
+                        MxCard(
                             modifier = Modifier.fillMaxWidth(),
-                            // the in-use card gets a clearly visible accent ring
-                            // (primaryBorder is a 30%-alpha hairline — too faint here)
+                            contentPadding = 0.dp,
+                            // 使用中的卡片用强调色描边（primaryBorder 只有 30% 透明度，这里不够明显）
                             border = if (isActive) colors.primary.copy(alpha = 0.6f) else null,
                         ) {
                             SubscriptionCard(
@@ -230,40 +233,28 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
         )
     }
 
-    deleteTarget?.let { target ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { deleteTarget = null }) {
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(colors.panelSolid)
-                    .padding(18.dp),
-            ) {
-                Text(
-                    stringResource(R.string.subs_delete_title),
-                    color = colors.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    stringResource(R.string.subs_delete_confirm, target.name),
-                    color = colors.textSecondary,
-                    fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ActionChip(text = stringResource(R.string.subs_cancel)) { deleteTarget = null }
-                    Spacer(Modifier.width(10.dp))
-                    ActionChip(text = stringResource(R.string.subs_delete), danger = true) {
-                        viewModel.removeSubscription(target.id)
-                        deleteTarget = null
-                    }
-                }
-            }
+    val pendingDelete = deleteTarget
+    MxDialog(
+        show = pendingDelete != null,
+        onDismissRequest = { deleteTarget = null },
+        title = stringResource(R.string.subs_delete_title),
+        summary = pendingDelete?.let { stringResource(R.string.subs_delete_confirm, it.name) },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MxButton(text = stringResource(R.string.subs_cancel), onClick = { deleteTarget = null })
+            Spacer(Modifier.width(10.dp))
+            MxButton(
+                text = stringResource(R.string.subs_delete),
+                style = MxButtonStyle.Danger,
+                onClick = {
+                    pendingDelete?.let { viewModel.removeSubscription(it.id) }
+                    deleteTarget = null
+                },
+            )
         }
     }
 
@@ -324,7 +315,7 @@ private fun SubscriptionCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .iosPressable { onClick() }
+            .clickable { onClick() }
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -448,7 +439,7 @@ private fun SubscriptionCard(
                 stringResource(R.string.subs_edit),
                 color = colors.accent,
                 fontSize = 15.sp,
-                modifier = Modifier.iosPressable { onEdit() },
+                modifier = Modifier.clickable { onEdit() },
             )
             if (sub.url != null) {
                 var copied by remember { mutableStateOf(false) }
@@ -462,7 +453,7 @@ private fun SubscriptionCard(
                     if (copied) stringResource(R.string.subs_copied) else stringResource(R.string.subs_copy),
                     color = colors.accent,
                     fontSize = 15.sp,
-                    modifier = Modifier.iosPressable {
+                    modifier = Modifier.clickable {
                         runCatching {
                             com.interstellar.proxy.InterstellarApplication.clipboard.setPrimaryClip(
                                 android.content.ClipData.newPlainText("subscription", sub.url),
@@ -475,40 +466,16 @@ private fun SubscriptionCard(
                     stringResource(R.string.subs_update),
                     color = colors.accent,
                     fontSize = 15.sp,
-                    modifier = Modifier.iosPressable { onRefresh() },
+                    modifier = Modifier.clickable { onRefresh() },
                 )
             }
             Text(
                 stringResource(R.string.subs_delete),
                 color = colors.danger,
                 fontSize = 15.sp,
-                modifier = Modifier.iosPressable { onDelete() },
+                modifier = Modifier.clickable { onDelete() },
             )
         }
-    }
-}
-
-@Composable
-fun ActionChip(text: String, primary: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
-    val colors = LocalInterstellarColors.current
-    val bg = when {
-        primary -> colors.primaryMuted
-        danger -> colors.dangerMuted
-        else -> colors.bgDeep
-    }
-    val fg = when {
-        primary -> colors.primary
-        danger -> colors.danger
-        else -> colors.textSecondary
-    }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(bg)
-            .pressableClick { onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text(text, color = fg, fontSize = 12.sp)
     }
 }
 
@@ -546,54 +513,27 @@ private fun EditSubscriptionDialog(
     onSave: (name: String, url: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = LocalInterstellarColors.current
-    var name by remember { mutableStateOf(subscription.name) }
-    var url by remember { mutableStateOf(subscription.url ?: "") }
+    var name by remember(subscription.id) { mutableStateOf(subscription.name) }
+    var url by remember(subscription.id) { mutableStateOf(subscription.url ?: "") }
 
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.panelSolid)
-                .padding(18.dp),
-        ) {
-            Text(
-                stringResource(R.string.subs_edit_title),
-                color = colors.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(14.dp))
-            androidx.compose.material3.OutlinedTextField(
+    MxDialog(
+        show = true,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.subs_edit_title),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            MxTextField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.subs_field_name), color = colors.textTertiary, fontSize = 12.sp) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    focusedBorderColor = colors.primaryBorder,
-                    unfocusedBorderColor = colors.border,
-                    cursorColor = colors.primary,
-                ),
+                placeholder = stringResource(R.string.subs_field_name),
             )
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedTextField(
+            MxTextField(
                 value = url,
                 onValueChange = { url = it },
                 modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text(stringResource(R.string.subs_field_url_optional), color = colors.textTertiary, fontSize = 12.sp) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = colors.text,
-                    unfocusedTextColor = colors.text,
-                    focusedBorderColor = colors.primaryBorder,
-                    unfocusedBorderColor = colors.border,
-                    cursorColor = colors.primary,
-                ),
+                placeholder = stringResource(R.string.subs_field_url_optional),
             )
             Spacer(Modifier.height(16.dp))
             Row(
@@ -601,11 +541,13 @@ private fun EditSubscriptionDialog(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ActionChip(text = stringResource(R.string.subs_cancel)) { onDismiss() }
+                MxButton(text = stringResource(R.string.subs_cancel), onClick = onDismiss)
                 Spacer(Modifier.width(10.dp))
-                ActionChip(text = stringResource(R.string.subs_save), primary = true) {
-                    onSave(name, url)
-                }
+                MxButton(
+                    text = stringResource(R.string.subs_save),
+                    style = MxButtonStyle.Primary,
+                    onClick = { onSave(name, url) },
+                )
             }
         }
     }
