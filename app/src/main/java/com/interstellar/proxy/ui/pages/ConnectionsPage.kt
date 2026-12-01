@@ -2,6 +2,7 @@ package com.interstellar.proxy.ui.pages
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +20,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,21 +40,31 @@ import com.interstellar.proxy.constant.Status
 import com.interstellar.proxy.ui.ActiveConnection
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.ConnectionsViewModel
-import com.interstellar.proxy.ui.components.GlassCard
-import com.interstellar.proxy.ui.components.pressableClick
+import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
+import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import io.nekohasekai.libbox.Libbox
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel) {
     val colors = LocalInterstellarColors.current
+    val scheme = MiuixTheme.colorScheme
     val connections by viewModel.connections.collectAsState()
     val connected by viewModel.connected.collectAsState()
     val status by appViewModel.status.collectAsState()
     var search by rememberSaveable { mutableStateOf("") }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     val kernelUp = connected || status == Status.Started || status == Status.Starting
+    val detail = detailId?.let { id -> connections.find { it.id == id } }
+    LaunchedEffect(detailId, detail) {
+        if (detailId != null && detail == null) detailId = null
+    }
 
     Column(
         modifier = Modifier
@@ -72,44 +81,31 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.conn_active_count, active.size),
-                    color = colors.text,
+                    color = scheme.onBackground,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
                     "↑ ${Libbox.formatBytes(totalUp)}  ↓ ${Libbox.formatBytes(totalDown)}",
-                    color = colors.textTertiary,
+                    color = scheme.onSurfaceVariantSummary,
                     fontSize = 12.sp,
                 )
             }
             if (active.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.dangerMuted)
-                        .pressableClick { viewModel.closeAll() }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(stringResource(R.string.conn_close_all), color = colors.danger, fontSize = 12.sp)
-                }
+                MxButton(
+                    text = stringResource(R.string.conn_close_all),
+                    onClick = { viewModel.closeAll() },
+                    style = MxButtonStyle.Danger,
+                )
             }
         }
         Spacer(Modifier.height(10.dp))
 
-        OutlinedTextField(
+        MxTextField(
             value = search,
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.conn_search_hint), color = colors.textTertiary) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = colors.text,
-                unfocusedTextColor = colors.text,
-                focusedBorderColor = colors.primaryBorder,
-                unfocusedBorderColor = colors.border,
-                cursorColor = colors.primary,
-            ),
+            placeholder = stringResource(R.string.conn_search_hint),
         )
         Spacer(Modifier.height(10.dp))
 
@@ -131,24 +127,25 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
                 }
             }
         }
-
-        // 详情面板:点击连接打开;流量/持续时间随连接流实时刷新,
-        // 连接被清理(断开移除)时自动关闭
-        detailId?.let { id ->
-            connections.find { it.id == id }?.let { conn ->
-                ConnectionDetailSheet(conn = conn, onDismiss = { detailId = null }) {
-                    viewModel.closeConnection(conn.id)
-                    detailId = null
-                }
-            } ?: run { detailId = null }
-        }
     }
+
+    // 详情面板放在 LazyColumn 外，点击连接打开；流量/持续时间随连接流实时刷新
+    ConnectionDetailSheet(
+        show = detail != null,
+        conn = detail,
+        onDismiss = { detailId = null },
+        onCloseConnection = {
+            detail?.let { viewModel.closeConnection(it.id) }
+            detailId = null
+        },
+    )
 }
 
 @Composable
 private fun ConnectionRow(conn: ActiveConnection, onOpen: () -> Unit, onClose: () -> Unit) {
     val colors = LocalInterstellarColors.current
-    GlassCard(
+    val scheme = MiuixTheme.colorScheme
+    MxCard(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(),
@@ -163,13 +160,13 @@ private fun ConnectionRow(conn: ActiveConnection, onOpen: () -> Unit, onClose: (
                 modifier = Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(if (conn.closed) colors.textTertiary else colors.primary),
+                    .background(if (conn.closed) scheme.onSurfaceVariantSummary else scheme.primary),
             )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     conn.domain,
-                    color = if (conn.closed) colors.textTertiary else colors.text,
+                    color = if (conn.closed) scheme.onSurfaceVariantSummary else scheme.onBackground,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
@@ -183,7 +180,7 @@ private fun ConnectionRow(conn: ActiveConnection, onOpen: () -> Unit, onClose: (
                         if (chainText.isNotEmpty()) append(" → ")
                         append(chainText)
                     },
-                    color = colors.textTertiary,
+                    color = scheme.onSurfaceVariantSummary,
                     fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -192,23 +189,23 @@ private fun ConnectionRow(conn: ActiveConnection, onOpen: () -> Unit, onClose: (
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     "↑${Libbox.formatBytes(conn.uplink)}",
-                    color = colors.textSecondary,
+                    color = scheme.onSurfaceVariantSummary,
                     fontSize = 10.sp,
                 )
                 Text(
                     "↓${Libbox.formatBytes(conn.downlink)}",
-                    color = colors.primary,
+                    color = scheme.primary,
                     fontSize = 10.sp,
                 )
             }
             Spacer(Modifier.width(8.dp))
             Text(
                 "✕",
-                color = colors.textTertiary,
+                color = scheme.onSurfaceVariantSummary,
                 fontSize = 14.sp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .pressableClick { onClose() }
+                    .clickable { onClose() }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
             )
         }
@@ -216,45 +213,40 @@ private fun ConnectionRow(conn: ActiveConnection, onOpen: () -> Unit, onClose: (
 }
 
 /** 连接详情面板:完整请求信息,值可长按选中复制,支持断开单条连接。 */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ConnectionDetailSheet(
-    conn: ActiveConnection,
+    show: Boolean,
+    conn: ActiveConnection?,
     onDismiss: () -> Unit,
     onCloseConnection: () -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
-    androidx.compose.material3.ModalBottomSheet(
+    val scheme = MiuixTheme.colorScheme
+    MxBottomSheet(
+        show = show,
         onDismissRequest = onDismiss,
-        containerColor = colors.panelSolid,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        title = stringResource(R.string.conn_detail_title),
     ) {
+        if (conn == null) return@MxBottomSheet
         Column(
             modifier = Modifier
-                .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 26.dp),
+                .padding(bottom = 10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.conn_detail_title),
-                    color = colors.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(if (conn.closed) colors.bgDeep else colors.dangerMuted)
-                        .pressableClick { if (!conn.closed) onCloseConnection() }
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                ) {
+                Spacer(Modifier.weight(1f))
+                if (conn.closed) {
                     Text(
-                        if (conn.closed) stringResource(R.string.conn_closed) else stringResource(R.string.conn_disconnect),
-                        color = if (conn.closed) colors.textTertiary else colors.danger,
+                        stringResource(R.string.conn_closed),
+                        color = scheme.onSurfaceVariantSummary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                    )
+                } else {
+                    MxButton(
+                        text = stringResource(R.string.conn_disconnect),
+                        onClick = onCloseConnection,
+                        style = MxButtonStyle.Danger,
                     )
                 }
             }
@@ -303,17 +295,17 @@ private fun ConnectionDetailSheet(
 
 @Composable
 private fun DetailText(label: String, value: String) {
-    val colors = LocalInterstellarColors.current
+    val scheme = MiuixTheme.colorScheme
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
         Text(
             label,
-            color = colors.textTertiary,
+            color = scheme.onSurfaceVariantSummary,
             fontSize = 13.sp,
             modifier = Modifier.width(72.dp),
         )
         Text(
             value,
-            color = colors.text,
+            color = scheme.onBackground,
             fontSize = 13.sp,
             modifier = Modifier.weight(1f),
         )
