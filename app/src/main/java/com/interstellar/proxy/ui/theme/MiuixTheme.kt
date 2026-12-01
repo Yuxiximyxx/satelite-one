@@ -8,29 +8,25 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 /**
- * MIUIX (HyperOS) theme layer — Phase 1 of the MIUIX migration.
+ * MIUIX (HyperOS) 主题层。
  *
- * This file only *nests* miuix's [MiuixTheme] around the app content so
- * later phases can start using miuix components; it deliberately does
- * not restyle anything yet. [InterstellarTheme] stays on the outside and
- * keeps providing the app's own color system and the system-bar
- * handling — this layer never touches the system bars.
+ * 只在 [InterstellarTheme] 内部、[AppRoot] 外包一层 [MiuixTheme]，
+ * 方便后续页面改用 miuix 组件。本层不处理系统栏。
  *
- * The switch is compile-time on purpose: the data layer is off-limits
- * for migration work, so there is nowhere sanctioned to persist a
- * runtime toggle. Flip [USE_MIUIIX] and rebuild to switch.
+ * 开关是编译期常量：改造工作不许动数据层，没有地方持久化运行时开关。
+ * 翻转 [USE_MIUIIX] 后重新构建即可切换。
+ *
+ * 色板走 Monet 模式，种子色取自 App 已有的马卡龙强调色预设
+ *（[Accents.current]）。Light/Dark 模式下 keyColor 会被忽略，
+ * 只有 MonetLight / MonetDark 才会把它当作种子色生成动态色板。
  */
 const val USE_MIUIIX = true
 
 /**
- * Wraps [content] in miuix's theme when [USE_MIUIIX] is on, and passes
- * [content] through untouched when it is off.
+ * [USE_MIUIIX] 打开时用 miuix 主题包装 [content]；关闭时原样透传。
  *
- * Dark/light resolution mirrors [InterstellarTheme] exactly (including
- * the legacy "aerospace" / "day" mode names), so both layers always
- * agree on brightness. The miuix controller's seed color follows the
- * app's existing macaron accent ([Accents.current]) — no new state is
- * introduced.
+ * 深浅解析与 [InterstellarTheme] 完全一致（含旧名 aerospace / day），
+ * 两层亮度始终对齐。
  */
 @Composable
 fun MiuixThemeLayer(
@@ -49,7 +45,7 @@ fun MiuixThemeLayer(
     val keyColor = Accents.current(dark)
     val controller = remember(dark, keyColor) {
         ThemeController(
-            if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light,
+            if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight,
             keyColor = keyColor,
         )
     }

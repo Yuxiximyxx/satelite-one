@@ -122,7 +122,9 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix:0.8.8")
     implementation("top.yukonga.miuix.kmp:miuix-icons:0.8.8")
     implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.activity:activity-compose:1.11.0")
+    // MxDialog / SuperDialog 依赖的组合（与 MagicCube 验证过的口径一致）
+    implementation("androidx.activity:activity-compose:1.12.4")
+    implementation("androidx.navigationevent:navigationevent-compose:1.0.2")
     implementation("androidx.navigation:navigation-compose:2.9.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
