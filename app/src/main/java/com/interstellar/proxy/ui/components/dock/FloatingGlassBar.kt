@@ -1,0 +1,544 @@
+package com.interstellar.proxy.ui.components.dock
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.util.fastFirstOrNull
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sign
+
+/** 各页滚动留白：有悬浮底栏时由宿主写入，子页为 0。只是滚动余量，不是实色底带。 */
+val LocalDockBottomInset = compositionLocalOf { 0.dp }
+
+/** 栏高 + 底间隙 + 16.dp + 导航条 inset（规格 §2.2）。 */
+fun dockScrollBottomInset(navBottom: Dp): Dp =
+    DOCK_HEIGHT + DOCK_BOTTOM_GAP + 16.dp + navBottom
+
+/** 悬浮 Dock 每栏槽宽。 */
+val DOCK_SLOT_WIDTH = 72.dp
+
+/** 悬浮 Dock 内边距：槽行与胶囊边缘之间。 */
+val DOCK_INNER_PADDING = 6.dp
+
+/** 悬浮 Dock 高度。 */
+val DOCK_HEIGHT = 68.dp
+
+/** 悬浮 Dock 宽度绝对上限。 */
+val DOCK_MAX_WIDTH = 380.dp
+
+/** Dock 底边与系统导航区之间的间隙。 */
+val DOCK_BOTTOM_GAP = 10.dp
+
+/** 栏位数据。 */
+data class FloatingDockTab(
+    val icon: ImageVector,
+    val iconSelected: ImageVector = icon,
+    val label: String,
+)
+
+/**
+ * 泥坛 LIQUID（液态）档外壳的对齐边缘模型（aligned
+ * surround）：双峰边缘——上弧最亮、下弧次之——以两道
+ * border 呈现（宽而弱的内发光带 + 窄的边缘线），外加
+ * 向外的多层光晕与定色投影。
+ */
+private data class DockSurround(
+    val rimTop: Color,
+    val rimBottom: Color,
+    val haloBase: Color,
+    val shadowColor: Color,
+)
+
+private fun dockSurround(dark: Boolean): DockSurround = if (dark) {
+    DockSurround(
+        rimTop = Color.White.copy(alpha = 0.22f),
+        rimBottom = Color.White.copy(alpha = 0.10f),
+        haloBase = Color.White.copy(alpha = 0.05f),
+        shadowColor = Color.Black.copy(alpha = 0.22f),
+    )
+} else {
+    DockSurround(
+        rimTop = Color.White.copy(alpha = 0.90f),
+        rimBottom = Color.Black.copy(alpha = 0.10f),
+        haloBase = Color.Black.copy(alpha = 0.045f),
+        shadowColor = Color.Black.copy(alpha = 0.10f),
+    )
+}
+
+/** 对齐边缘的光晕层表：描边宽 dp → alpha 系数。 */
+private val DOCK_HALO_LAYERS: List<Pair<Float, Float>> = listOf(
+    0.75f to 0.30f, 1.5f to 0.22f, 2.25f to 0.16f, 3f to 0.117f,
+    3.75f to 0.085f, 4.5f to 0.062f, 5.25f to 0.045f, 6f to 0.033f,
+)
+
+/** 双峰边缘的四段垂直渐变刷。 */
+private fun dockRimBrush(surround: DockSurround, factor: Float): Brush {
+    val top = surround.rimTop.copy(
+        alpha = (surround.rimTop.alpha * factor).coerceAtMost(1f),
+    )
+    val bottom = surround.rimBottom.copy(
+        alpha = (surround.rimBottom.alpha * factor).coerceAtMost(1f),
+    )
+    return Brush.verticalGradient(
+        0f to top,
+        0.35f to top.copy(alpha = 0f),
+        0.65f to bottom.copy(alpha = 0f),
+        1f to bottom,
+    )
+}
+
+/** 光晕：多层同心描边逐层向外扩、alpha 递减。 */
+private fun DrawScope.drawDockHalo(haloBase: Color) {
+    DOCK_HALO_LAYERS.forEach { (widthDp, factor) ->
+        val wPx = widthDp.dp.toPx()
+        val half = wPx / 2f
+        drawRoundRect(
+            color = haloBase.copy(alpha = haloBase.alpha * factor),
+            topLeft = Offset(-half, -half),
+            size = Size(size.width + wPx, size.height + wPx),
+            cornerRadius = CornerRadius(size.height / 2f + half, size.height / 2f + half),
+            style = Stroke(width = wPx),
+        )
+    }
+}
+
+@Composable
+fun FloatingGlassBar(
+    backdrop: LayerBackdrop,
+    items: List<FloatingDockTab>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    glass: Boolean = true,
+) {
+    val tabs = items
+    val shape = RoundedCornerShape(percent = 50)
+    val scheme = MiuixTheme.colorScheme
+    val darkBar = scheme.surfaceContainer.luminance() < 0.5f
+    val surround = dockSurround(darkBar)
+    // LIQUID 档叠纱（深 #121212 α0.32 / 浅 #FAFAFA α0.32）
+    val glassTint = if (darkBar) {
+        Color(0xFF121212).copy(alpha = 0.32f)
+    } else {
+        Color(0xFFFAFAFA).copy(alpha = 0.32f)
+    }
+    // LIQUID 档选中药丸：近黑薄膜（深 α0.12 / 浅 α0.08）
+    val pillColor = Color.Black.copy(alpha = if (darkBar) 0.12f else 0.08f)
+    val idleContent = if (darkBar) Color(0xFFF2F2F7) else Color(0xFF3A3A3C)
+    val accent = scheme.primary
+    val screenWidth = LocalConfiguration.current.screenWidthDp.dp
+    val dockWidth = minOf(
+        DOCK_SLOT_WIDTH * tabs.size + DOCK_INNER_PADDING * 2,
+        (screenWidth - 32.dp).coerceAtLeast(0.dp),
+        DOCK_MAX_WIDTH,
+    )
+    val slotWidth = (dockWidth - DOCK_INNER_PADDING * 2) / tabs.size
+    val density = LocalDensity.current
+    val slotWidthPx = with(density) { slotWidth.toPx() }
+    val dockWidthPx = with(density) { dockWidth.toPx() }
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val selectedIndex = selected.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+
+    // ── 拖动系统（泥坛 MainTabDock 同构，弹簧参数见类注释）──
+    val animationScope = rememberCoroutineScope()
+    var currentIndex by remember { mutableIntStateOf(selectedIndex) }
+    val offsetAnimation = remember { Animatable(0f) }
+    val panelOffset by remember(density, dockWidthPx) {
+        derivedStateOf {
+            val fraction = (offsetAnimation.value / dockWidthPx).coerceIn(-1f, 1f)
+            with(density) {
+                4.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
+            }
+        }
+    }
+    val onSelectState = rememberUpdatedState(onSelect)
+    val tabsState = rememberUpdatedState(tabs)
+    val dampedDragAnimation = remember(animationScope) {
+        DampedDragAnimation(
+            animationScope = animationScope,
+            initialValue = selectedIndex.toFloat(),
+            valueRange = 0f..(tabs.size - 1).toFloat(),
+            visibilityThreshold = 0.001f,
+            initialScale = 1f,
+            pressedScale = 78f / 56f,
+        )
+    }
+    // 手势决策只在纯手势机里做（泥坛 v1.7.5 的教训：释放时的
+    // 导航目标必须来自手势本身的位置，不能读动画的异步状态，
+    // 否则快速点按会导航不到）。这里只把指针流翻译成机器
+    // 事件、把机器意图执行到动画引擎上。
+    val gestureMachine = remember(slotWidthPx, tabs.size, isLtr) {
+        DockGestureMachine(
+            slotWidthPx = slotWidthPx,
+            tabCount = tabs.size,
+            isLtr = isLtr,
+        )
+    }
+    fun executeDockIntent(intent: DockGestureIntent) {
+        when (intent) {
+            is DockGestureIntent.PressStarted -> {
+                if (intent.index != dampedDragAnimation.targetValue.roundToInt()) {
+                    dampedDragAnimation.updateValue(intent.index.toFloat())
+                }
+                dampedDragAnimation.press()
+            }
+            is DockGestureIntent.DragTo -> {
+                dampedDragAnimation.updateValue(intent.value)
+                animationScope.launch {
+                    offsetAnimation.snapTo(offsetAnimation.value + intent.deltaPx)
+                }
+            }
+            is DockGestureIntent.ReleaseSelect -> {
+                val wasCurrent = intent.index == currentIndex
+                currentIndex = intent.index
+                dampedDragAnimation.animateToValue(intent.index.toFloat())
+                animationScope.launch {
+                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                }
+                dampedDragAnimation.release()
+                if (wasCurrent) {
+                    // 点按已选中栏：currentIndex 不变、下方收集器
+                    // 不会触发，直接走宿主选择——「系统页子页时
+                    // 再点系统栏回总览」的既有行为靠这条保留。
+                    if (tabsState.value.getOrNull(intent.index) != null) {
+                        onSelectState.value(intent.index)
+                    }
+                }
+            }
+            DockGestureIntent.ReleaseCancel -> {
+                dampedDragAnimation.animateToValue(currentIndex.toFloat())
+                animationScope.launch {
+                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                }
+                dampedDragAnimation.release()
+            }
+        }
+    }
+    val dockGestureModifier = Modifier.pointerInput(gestureMachine) {
+        awaitEachGesture {
+            awaitFirstDown(false, PointerEventPass.Initial)
+            val down = awaitFirstDown(false)
+            gestureMachine.onEvent(
+                DockGestureEvent.Down(down.position.x, currentIndex),
+            ).forEach(::executeDockIntent)
+            val pointerId = down.id
+            var finished = false
+            while (!finished) {
+                val event = awaitPointerEvent()
+                val change = event.changes.fastFirstOrNull { it.id == pointerId }
+                when {
+                    change == null -> {
+                        gestureMachine.onEvent(DockGestureEvent.Cancel)
+                            .forEach(::executeDockIntent)
+                        finished = true
+                    }
+                    change.changedToUpIgnoreConsumed() -> {
+                        gestureMachine.onEvent(DockGestureEvent.Up)
+                            .forEach(::executeDockIntent)
+                        finished = true
+                    }
+                    change.position != change.previousPosition -> {
+                        gestureMachine.onEvent(
+                            DockGestureEvent.Move(change.position.x),
+                        ).forEach(::executeDockIntent)
+                    }
+                }
+            }
+        }
+    }
+    // 外部选中变化（宿主切页）只同步药丸位置；导航由下面的
+    // 收集器在 currentIndex 变化时统一发出（宿主回调有守卫，
+    // 落到当前栏时是空操作）。
+    LaunchedEffect(selectedIndex) {
+        currentIndex = selectedIndex
+    }
+    LaunchedEffect(dampedDragAnimation) {
+        snapshotFlow { currentIndex }
+            .drop(1)
+            .collectLatest { index ->
+                dampedDragAnimation.animateToValue(index.toFloat())
+                if (tabsState.value.getOrNull(index) != null) {
+                    onSelectState.value(index)
+                }
+            }
+    }
+
+    Box(
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(bottom = DOCK_BOTTOM_GAP),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(dockWidth)
+                .height(DOCK_HEIGHT)
+                .graphicsLayer {
+                    // 胶囊橡皮筋平移 + 按压绽放（泥坛同款上限）
+                    translationX = panelOffset
+                    val bloom = 1f + 0.05f * dampedDragAnimation.pressProgress
+                    scaleX = bloom
+                    scaleY = bloom
+                },
+        ) {
+            // ── 外壳：玻璃开走 LIQUID 链 + 对齐边缘；关走实色 ──
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .shadow(
+                        elevation = 10.dp,
+                        shape = shape,
+                        clip = false,
+                        ambientColor = surround.shadowColor,
+                        spotColor = surround.shadowColor,
+                    )
+                    .then(
+                        if (glass) {
+                            Modifier
+                                .drawBackdrop(
+                                    backdrop = backdrop,
+                                    shape = { shape },
+                                    effects = {
+                                        colorControls(saturation = 1.5f)
+                                        blur(8.dp.toPx())
+                                        lens(
+                                            refractionHeight = min(
+                                                24.dp.toPx(),
+                                                size.minDimension / 2f,
+                                            ),
+                                            refractionAmount = min(
+                                                24.dp.toPx(),
+                                                size.minDimension,
+                                            ),
+                                            chromaticAberration = true,
+                                        )
+                                    },
+                                    highlight = { Highlight(alpha = 0.85f) },
+                                    shadow = { null },
+                                    onDrawSurface = { drawRect(glassTint) },
+                                )
+                                // 光晕贴在轮廓外侧：必须在 clip 之前画，
+                                // 否则被裁掉（泥坛同款顺序）
+                                .drawBehind { drawDockHalo(surround.haloBase) }
+                        } else {
+                            Modifier.background(scheme.surfaceContainer, shape)
+                        },
+                    )
+                    .clip(shape)
+                    .then(
+                        if (glass) {
+                            Modifier
+                                .border(3.dp, dockRimBrush(surround, 0.25f), shape)
+                                .border(1.5.dp, dockRimBrush(surround, 1f), shape)
+                        } else {
+                            Modifier.border(
+                                1.dp,
+                                if (darkBar) {
+                                    Color.White.copy(alpha = 0.10f)
+                                } else {
+                                    Color.Black.copy(alpha = 0.07f)
+                                },
+                                shape,
+                            )
+                        },
+                    ),
+            )
+            // ── 内层条：药丸（透镜）+ 可见行（常显）+ 手势层 ──
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(DOCK_INNER_PADDING),
+            ) {
+                // 药丸：只采样页面 backdrop（取舍见函数头注释）。
+                // 静止时透镜为零、表面就是 v1.2.3 的近黑薄膜，
+                // 观感与静态版一致；按压时透镜 10/14 ×
+                // pressProgress 放大身后的页面内容。
+                val pillModifier = if (glass) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { shape },
+                        effects = {
+                            val p = dampedDragAnimation.pressProgress
+                            lens(
+                                refractionHeight = 10.dp.toPx() * p,
+                                refractionAmount = 14.dp.toPx() * p,
+                                chromaticAberration = true,
+                            )
+                        },
+                        highlight = {
+                            Highlight(
+                                alpha = 0.85f * dampedDragAnimation.pressProgress,
+                            )
+                        },
+                        shadow = {
+                            Shadow(alpha = dampedDragAnimation.pressProgress)
+                        },
+                        innerShadow = {
+                            val p = dampedDragAnimation.pressProgress
+                            InnerShadow(radius = 8.dp * p, alpha = p)
+                        },
+                        layerBlock = {
+                            scaleX = dampedDragAnimation.scaleX
+                            scaleY = dampedDragAnimation.scaleY
+                            val velocity = dampedDragAnimation.velocity / 10f
+                            scaleX /= 1f - (velocity * 0.75f).coerceIn(-0.2f, 0.2f)
+                            scaleY *= 1f - (velocity * 0.25f).coerceIn(-0.2f, 0.2f)
+                        },
+                        onDrawSurface = {
+                            val p = dampedDragAnimation.pressProgress
+                            drawRect(pillColor, alpha = 1f - p)
+                            drawRect(Color.Black.copy(alpha = 0.03f * p))
+                        },
+                    )
+                } else {
+                    Modifier.background(pillColor, shape)
+                }
+                Box(
+                    Modifier
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            translationX =
+                                if (isLtr) {
+                                    dampedDragAnimation.value * slotWidthPx
+                                } else {
+                                    -dampedDragAnimation.value * slotWidthPx
+                                }
+                            if (!glass) {
+                                scaleX = dampedDragAnimation.scaleX
+                                scaleY = dampedDragAnimation.scaleY
+                            }
+                        }
+                        .then(pillModifier),
+                )
+                // 可见行：图标 + 文字常显（魔方既有口径），画在
+                // 药丸之上保证字形不被透镜/薄膜压沉；条目只带
+                // 语义（无指针输入），点按与拖动都由手势层经
+                // 手势机统一处理（泥坛 DockItem 同款分工）。
+                Row(Modifier.fillMaxSize()) {
+                    tabs.forEachIndexed { index, item ->
+                        val progress = (1f - abs(index.toFloat() - dampedDragAnimation.value))
+                            .coerceIn(0f, 1f)
+                        val contentColor = lerp(idleContent, accent, progress)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(shape)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Tab
+                                    selected = index == selectedIndex
+                                    onClick { currentIndex = index; true }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(
+                                    imageVector = if (progress > 0.5f) item.iconSelected else item.icon,
+                                    contentDescription = item.label,
+                                    tint = contentColor,
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .graphicsLayer {
+                                            val s = 1f +
+                                                0.2f * progress * dampedDragAnimation.pressProgress
+                                            scaleX = s
+                                            scaleY = s
+                                        },
+                                )
+                                Text(
+                                    text = item.label,
+                                    fontSize = 11.sp,
+                                    lineHeight = 13.sp,
+                                    color = contentColor,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
+                }
+                // 手势层：盖满内层条，按下即入机（无 touch slop，
+                // 点按是零位移拖动），与泥坛的姿势一致。
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(dockGestureModifier),
+                )
+            }
+        }
+    }
+}

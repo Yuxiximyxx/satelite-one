@@ -121,6 +121,10 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("top.yukonga.miuix.kmp:miuix:0.8.8")
     implementation("top.yukonga.miuix.kmp:miuix-icons:0.8.8")
+    // 液态玻璃悬浮底栏：Kyant Backdrop 2.0.1（AAR minSdk 21，工程保持 24）
+    // shapes 1.2.1 是 backdrop 的 runtime 依赖，使用胶囊形状时需显式声明
+    implementation("io.github.kyant0:backdrop:2.0.1")
+    implementation("io.github.kyant0:shapes:1.2.1")
     implementation("androidx.compose.material:material-icons-extended")
     // MxDialog / SuperDialog 依赖的组合（与 MagicCube 验证过的口径一致）
     implementation("androidx.activity:activity-compose:1.12.4")

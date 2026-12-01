@@ -1,5 +1,7 @@
 package com.interstellar.proxy.ui.theme
 
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -7,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 
 /**
  * "Aerospace glass + mission console" design language, ported from
@@ -146,11 +149,22 @@ fun InterstellarTheme(
         val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
         controller.isAppearanceLightStatusBars = !dark
         controller.isAppearanceLightNavigationBars = !dark
-        // 边到边：系统栏透明，内容延伸到后方；图标深浅仍跟主题走
+        // 边到边：系统栏透明；图标深浅跟主题走；对比度强制关闭，避免手势条黑带
         @Suppress("DEPRECATION")
         runCatching {
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= 35) {
+            window.isStatusBarContrastEnforced = false
+        }
+        // 窗口底色按生效深浅对齐 surface（浅 #F7F7F7 / 深纯黑），覆盖软件内强制主题
+        runCatching {
+            val surfaceArgb = (if (dark) Color.Black else Color(0xFFF7F7F7)).toArgb()
+            window.setBackgroundDrawable(ColorDrawable(surfaceArgb))
         }
     }
 

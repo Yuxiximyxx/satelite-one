@@ -63,6 +63,7 @@ import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 
 private data class NodeEntry(
     val tag: String,
@@ -587,7 +588,7 @@ fun NodesPage(viewModel: AppViewModel) {
                     columns = GridCells.Fixed(columns),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp),
+                    contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                 items(displayed, key = { it.tag }) { item ->
@@ -609,7 +610,7 @@ fun NodesPage(viewModel: AppViewModel) {
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
