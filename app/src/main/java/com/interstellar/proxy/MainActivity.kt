@@ -26,10 +26,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -52,6 +54,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.interstellar.proxy.R
@@ -84,8 +88,12 @@ import com.interstellar.proxy.ui.pages.SettingsPage
 import com.interstellar.proxy.ui.pages.SettingsSubPage
 import com.interstellar.proxy.ui.pages.setLanguageChangedListener
 import com.interstellar.proxy.ui.pages.setThemeChangedListener
-import com.interstellar.proxy.ui.components.miuix.MxDock
-import com.interstellar.proxy.ui.components.miuix.MxDockItem
+import com.interstellar.proxy.ui.components.dock.FloatingDockTab
+import com.interstellar.proxy.ui.components.dock.FloatingGlassBar
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
@@ -123,6 +131,19 @@ class MainActivity : ComponentActivity() {
                 android.graphics.Color.TRANSPARENT,
             ),
         )
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = 0x00000000
+            window.navigationBarColor = 0x00000000
+        }
+        // 不关对比度强制时，系统会在手势条区压不透明黑带
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        if (Build.VERSION.SDK_INT >= 35) {
+            window.isStatusBarContrastEnforced = false
+        }
         setContent {
             var themeVersion by remember { mutableIntStateOf(0) }
             setThemeChangedListener { themeVersion++ }
@@ -215,22 +236,12 @@ fun AppRoot(
     fun pop() = onNavChange(nav.copy(pages = nav.pages.dropLast(1)))
 
     MxAppScaffold {
+    // 最外层铺满页面底色到物理底边，底栏下不垫实色带（规格 §2.1 / 红线 5）
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                // 背景已在外层 Box 铺满；这里只为顶栏/可点内容避开刘海与状态栏
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
-                    ),
-                ),
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
                 // push navigation: sub-pages slide in from the right
                 AnimatedContent(
                     targetState = nav.pages,
@@ -257,6 +268,16 @@ fun AppRoot(
                 ) { pages ->
                     val current = pages.lastOrNull()
                     if (current != null) {
+                        CompositionLocalProvider(LocalDockBottomInset provides 0.dp) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(
+                                        WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
+                                    ),
+                                ),
+                        ) {
                         SubPageContainer(
                             title = com.interstellar.proxy.ui.pages.settingsSubPageTitle(current),
                             onBack = { pop() },
@@ -273,6 +294,8 @@ fun AppRoot(
                                 SettingsSubPage.Rules -> com.interstellar.proxy.ui.pages.CustomRulesPage(appViewModel)
                                 SettingsSubPage.Dns -> com.interstellar.proxy.ui.pages.DnsOverridesPage(appViewModel)
                             }
+                        }
+                        }
                         }
                     } else {
                         // tab roots live in a HorizontalPager: finger-following drag,
@@ -295,16 +318,35 @@ fun AppRoot(
                         ) {
                             jumpTo(com.interstellar.proxy.ui.pages.MainTab.Home)
                         }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .windowInsetsPadding(
-                                    WindowInsets.ime.only(WindowInsetsSides.Bottom),
-                                ),
-                        ) {
+                        val navBottomPadding = WindowInsets.navigationBars
+                            .asPaddingValues()
+                            .calculateBottomPadding()
+                        val bottomInset = dockScrollBottomInset(navBottomPadding)
+                        val backdrop = rememberLayerBackdrop()
+                        CompositionLocalProvider(LocalDockBottomInset provides bottomInset) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // 录制层：先铺页面底色再画内容；底栏是兄弟节点，绝不放进录制子树
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .layerBackdrop(backdrop)
+                                    .background(colors.bg),
+                            ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .windowInsetsPadding(
+                                        WindowInsets.safeDrawing.only(
+                                            WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
+                                        ),
+                                    )
+                                    .windowInsetsPadding(
+                                        WindowInsets.ime.only(WindowInsetsSides.Bottom),
+                                    ),
+                            ) {
                             androidx.compose.foundation.pager.HorizontalPager(
                                 state = pagerState,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxSize(),
                             ) { page ->
                                 when (tabs[page]) {
                                     com.interstellar.proxy.ui.pages.MainTab.Home -> DashboardPage(
@@ -330,23 +372,26 @@ fun AppRoot(
                                     )
                                 }
                             }
-                            MxDock(
+                            }
+                            } // recorded content insets + recorded layer
+                            FloatingGlassBar(
+                                backdrop = backdrop,
                                 items = listOf(
-                                    MxDockItem(stringResource(R.string.main_tab_home), Icons.Outlined.Home, Icons.Filled.Home),
-                                    MxDockItem(stringResource(R.string.main_tab_nodes), Icons.Outlined.Hub, Icons.Filled.Hub),
-                                    MxDockItem(stringResource(R.string.main_tab_subs), Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions),
-                                    MxDockItem(stringResource(R.string.main_tab_logs), Icons.Outlined.Description, Icons.Filled.Description),
-                                    MxDockItem(stringResource(R.string.main_tab_settings), Icons.Outlined.Settings, Icons.Filled.Settings),
+                                    FloatingDockTab(Icons.Outlined.Home, Icons.Filled.Home, stringResource(R.string.main_tab_home)),
+                                    FloatingDockTab(Icons.Outlined.Hub, Icons.Filled.Hub, stringResource(R.string.main_tab_nodes)),
+                                    FloatingDockTab(Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions, stringResource(R.string.main_tab_subs)),
+                                    FloatingDockTab(Icons.Outlined.Description, Icons.Filled.Description, stringResource(R.string.main_tab_logs)),
+                                    FloatingDockTab(Icons.Outlined.Settings, Icons.Filled.Settings, stringResource(R.string.main_tab_settings)),
                                 ),
                                 selected = pagerState.currentPage,
                                 onSelect = { i -> jumpTo(tabs[i]) },
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                glass = true,
                             )
                         }
+                        } // CompositionLocalProvider dock inset
                     }
                 }
-            }
-
-        }
     }
     }
 }

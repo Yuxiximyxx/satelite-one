@@ -1,6 +1,7 @@
 package com.interstellar.proxy.ui.pages
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,8 @@ import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import androidx.compose.foundation.layout.PaddingValues
 
 @Composable
 fun LogsPage(viewModel: LogsViewModel) {
@@ -75,10 +78,13 @@ fun LogsPage(viewModel: LogsViewModel) {
         )
         Spacer(Modifier.height(8.dp))
 
+        val dockBottom = LocalDockBottomInset.current
         if (logs.isEmpty()) {
-            EmptyHint(
-                text = if (connected) stringResource(R.string.logs_waiting) else stringResource(R.string.logs_start_hint),
-            )
+            Box(modifier = Modifier.fillMaxSize().padding(bottom = dockBottom)) {
+                EmptyHint(
+                    text = if (connected) stringResource(R.string.logs_waiting) else stringResource(R.string.logs_start_hint),
+                )
+            }
             return@Column
         }
 
@@ -86,7 +92,11 @@ fun LogsPage(viewModel: LogsViewModel) {
             modifier = Modifier.fillMaxSize(),
             contentPadding = 10.dp,
         ) {
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = dockBottom),
+            ) {
                 items(logs.size) { index ->
                     val entry = logs[index]
                     Text(

@@ -51,6 +51,7 @@ import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 
 private var onThemeChanged: (() -> Unit)? = null
 
@@ -288,7 +289,7 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
             PrefNavRow(title = stringResource(R.string.settings_core_title), value = "sing-box 1.14.0")
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(LocalDockBottomInset.current.coerceAtLeast(20.dp)))
     }
 }
 

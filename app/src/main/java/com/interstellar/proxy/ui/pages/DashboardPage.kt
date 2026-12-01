@@ -76,6 +76,7 @@ import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
 import com.interstellar.proxy.core.CoreGroup
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 
 private const val CORE_VERSION = "sing-box 1.14.0"
 private const val MIHOMO_VERSION = "mihomo v1.19.30"
@@ -613,7 +614,7 @@ fun DashboardPage(
                 }
             }
 
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(LocalDockBottomInset.current))
         }
     }
 }

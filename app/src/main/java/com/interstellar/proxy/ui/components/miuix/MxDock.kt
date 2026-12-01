@@ -14,13 +14,13 @@ data class MxDockItem(
 )
 
 /**
- * 对应旧 GlassDock：底部 2–5 项导航。底层换成 miuix [NavigationBar]。
+ * 对应旧 GlassDock：底部 2-5 项导航。底层换成 miuix [NavigationBar]。
  * 开启 defaultWindowInsetsPadding，让 Dock 背景延伸进导航条区域，
  * 图标和文字落在 navigationBars 之上，避免被手势条挡住。
  */
 @Composable
 fun MxDock(
-    items: List<MxDockItem],
+    items: List<MxDockItem>,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
