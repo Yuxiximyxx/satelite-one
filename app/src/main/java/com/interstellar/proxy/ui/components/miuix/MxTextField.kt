@@ -1,0 +1,31 @@
+package com.interstellar.proxy.ui.components.miuix
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.basic.TextField
+
+/**
+ * 对 miuix [TextField] 的薄封装。[placeholder] 会作为 label，
+ * 并打开 [TextField] 的 useLabelAsPlaceholder。
+ */
+@Composable
+fun MxTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "",
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    enabled: Boolean = true,
+) {
+    val resolvedLabel = placeholder?.takeIf { it.isNotBlank() } ?: label
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        label = resolvedLabel,
+        useLabelAsPlaceholder = placeholder != null,
+        singleLine = singleLine,
+        enabled = enabled,
+    )
+}
