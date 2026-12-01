@@ -14,8 +14,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 
-// GlassCard now lives in GlassComponents.kt (glass material, satelite style).
-
 /** Small status dot with glow — mirrors the RUN/OFF indicator. */
 @Composable
 fun StatusDot(active: Boolean, modifier: Modifier = Modifier, size: Dp = 10.dp) {
