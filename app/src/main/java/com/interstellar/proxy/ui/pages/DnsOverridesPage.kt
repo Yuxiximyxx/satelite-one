@@ -1,8 +1,6 @@
 package com.interstellar.proxy.ui.pages
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,14 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,9 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.R
@@ -38,18 +27,23 @@ import com.interstellar.proxy.data.DnsOverridesStore
 import com.interstellar.proxy.data.model.DnsOverrideEntry
 import com.interstellar.proxy.data.model.isValidIpLiteral
 import com.interstellar.proxy.ui.AppViewModel
-import com.interstellar.proxy.ui.components.IosCard
-import com.interstellar.proxy.ui.components.IosHairline
-import com.interstellar.proxy.ui.components.IosSectionFooter
-import com.interstellar.proxy.ui.components.IosSectionLabel
-import com.interstellar.proxy.ui.components.IosSwitch
-import com.interstellar.proxy.ui.components.iosPressable
-import com.interstellar.proxy.ui.components.pressableClick
+import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
+import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxListItem
+import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
+import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
+import com.interstellar.proxy.ui.components.miuix.MxSwitch
+import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun DnsOverridesPage(viewModel: AppViewModel) {
-    val colors = LocalInterstellarColors.current
     val entries by viewModel.dnsOverrides.collectAsState()
     var editing by remember { mutableStateOf<DnsOverrideEntry?>(null) }
     var creating by remember { mutableStateOf(false) }
@@ -64,14 +58,10 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(Modifier.weight(1f))
-            Text(
-                stringResource(R.string.dns_add),
-                color = colors.accent,
-                fontSize = 17.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .iosPressable { creating = true }
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+            TextButton(
+                text = stringResource(R.string.dns_add),
+                onClick = { creating = true },
+                colors = ButtonDefaults.textButtonColorsPrimary(),
             )
         }
 
@@ -81,58 +71,54 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            IosSectionLabel(stringResource(R.string.dns_title))
+            MxSectionLabel(stringResource(R.string.dns_title))
             if (entries.isEmpty()) {
-                IosCard(modifier = Modifier.fillMaxWidth()) {
+                MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                     Text(
                         stringResource(R.string.dns_empty_hint),
-                        color = colors.textTertiary,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         fontSize = 14.sp,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
             } else {
-                IosCard(modifier = Modifier.fillMaxWidth()) {
-                    Column {
-                        entries.forEachIndexed { index, entry ->
-                            DnsOverrideRow(
-                                entry = entry,
-                                onToggle = { viewModel.setDnsOverrideEnabled(entry.id, it) },
-                                onClick = { editing = entry },
-                            )
-                            if (index != entries.lastIndex) IosHairline(startInset = 16.dp)
-                        }
+                MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                    entries.forEach { entry ->
+                        DnsOverrideRow(
+                            entry = entry,
+                            onToggle = { viewModel.setDnsOverrideEnabled(entry.id, it) },
+                            onClick = { editing = entry },
+                        )
                     }
                 }
             }
-            IosSectionFooter(
+            MxSectionFooter(
                 stringResource(R.string.dns_footer),
             )
             Spacer(Modifier.height(20.dp))
         }
     }
 
-    if (creating || editing != null) {
-        DnsOverrideEditorSheet(
-            initial = editing,
-            onDismiss = {
+    DnsOverrideEditorSheet(
+        show = creating || editing != null,
+        initial = editing,
+        onDismiss = {
+            creating = false
+            editing = null
+        },
+        onSave = { entry ->
+            viewModel.upsertDnsOverride(entry)
+            creating = false
+            editing = null
+        },
+        onDelete = editing?.let { existing ->
+            {
+                viewModel.removeDnsOverride(existing.id)
                 creating = false
                 editing = null
-            },
-            onSave = { entry ->
-                viewModel.upsertDnsOverride(entry)
-                creating = false
-                editing = null
-            },
-            onDelete = editing?.let { existing ->
-                {
-                    viewModel.removeDnsOverride(existing.id)
-                    creating = false
-                    editing = null
-                }
-            },
-        )
-    }
+            }
+        },
+    )
 }
 
 @Composable
@@ -141,39 +127,29 @@ private fun DnsOverrideRow(
     onToggle: (Boolean) -> Unit,
     onClick: () -> Unit,
 ) {
-    val colors = LocalInterstellarColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .iosPressable(onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(entry.displayName().ifBlank { stringResource(R.string.dns_unnamed) }, color = colors.text, fontSize = 17.sp)
-            Text(
-                stringResource(R.string.dns_entry_summary, entry.parsedDomains().size, entry.ip),
-                color = colors.textTertiary,
-                fontSize = 13.sp,
-            )
-        }
-        IosSwitch(checked = entry.enabled, onChange = onToggle)
-    }
+    MxListItem(
+        title = entry.displayName().ifBlank { stringResource(R.string.dns_unnamed) },
+        subtitle = stringResource(R.string.dns_entry_summary, entry.parsedDomains().size, entry.ip),
+        showChevron = false,
+        onClick = onClick,
+        trailing = {
+            MxSwitch(checked = entry.enabled, onChange = onToggle)
+        },
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DnsOverrideEditorSheet(
+    show: Boolean,
     initial: DnsOverrideEntry?,
     onDismiss: () -> Unit,
     onSave: (DnsOverrideEntry) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
     val colors = LocalInterstellarColors.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var domains by remember { mutableStateOf(initial?.domains ?: "") }
-    var ip by remember { mutableStateOf(initial?.ip ?: "") }
-    val entryId = remember { initial?.id ?: DnsOverridesStore.newId() }
+    var domains by remember(initial, show) { mutableStateOf(initial?.domains ?: "") }
+    var ip by remember(initial, show) { mutableStateOf(initial?.ip ?: "") }
+    val entryId = remember(initial, show) { initial?.id ?: DnsOverridesStore.newId() }
 
     val draft = DnsOverrideEntry(
         id = entryId,
@@ -185,43 +161,37 @@ private fun DnsOverrideEditorSheet(
     val ipOk = isValidIpLiteral(ip)
     val canSave = domainsOk && ipOk
 
-    ModalBottomSheet(
+    val title = if (initial == null) {
+        stringResource(R.string.dns_editor_add_title)
+    } else {
+        stringResource(R.string.dns_editor_edit_title)
+    }
+
+    MxBottomSheet(
+        show = show,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.panelSolid,
-        shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        title = title,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+                .imePadding(),
         ) {
-            Text(
-                if (initial == null) stringResource(R.string.dns_editor_add_title) else stringResource(R.string.dns_editor_edit_title),
-                color = colors.text,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(16.dp))
-
-            Text(stringResource(R.string.dns_field_domains), color = colors.textTertiary, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
-            Field(
+            MxTextField(
                 value = domains,
-                onChange = { domains = it },
+                onValueChange = { domains = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.dns_field_domains),
                 placeholder = stringResource(R.string.dns_field_domains_hint),
             )
             Spacer(Modifier.height(14.dp))
 
-            Text(stringResource(R.string.dns_field_ip), color = colors.textTertiary, fontSize = 13.sp)
-            Spacer(Modifier.height(8.dp))
-            Field(
+            MxTextField(
                 value = ip,
-                onChange = { ip = it },
+                onValueChange = { ip = it },
+                modifier = Modifier.fillMaxWidth(),
                 placeholder = stringResource(R.string.dns_field_ip_hint),
+                label = stringResource(R.string.dns_field_ip),
             )
 
             Spacer(Modifier.height(8.dp))
@@ -230,53 +200,29 @@ private fun DnsOverrideEditorSheet(
                 !ipOk -> stringResource(R.string.dns_hint_bad_ip)
                 else -> stringResource(R.string.dns_hint_summary, draft.parsedDomains().size, draft.ip)
             }
-            Text(hint, color = if (domainsOk && !ipOk) colors.warning else colors.textTertiary, fontSize = 12.sp)
+            Text(
+                hint,
+                color = if (domainsOk && !ipOk) colors.warning else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+            )
 
             Spacer(Modifier.height(18.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (canSave) colors.primary else colors.bgDeep)
-                    .then(if (canSave) Modifier.pressableClick { onSave(draft) } else Modifier)
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.dns_save), color = if (canSave) colors.onPrimary else colors.textTertiary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
+            MxButton(
+                text = stringResource(R.string.dns_save),
+                onClick = { onSave(draft) },
+                modifier = Modifier.fillMaxWidth(),
+                style = MxButtonStyle.Primary,
+                enabled = canSave,
+            )
             if (onDelete != null) {
                 Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .pressableClick { onDelete() }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(R.string.dns_delete), color = colors.danger, fontSize = 16.sp)
-                }
+                MxButton(
+                    text = stringResource(R.string.dns_delete),
+                    onClick = onDelete,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MxButtonStyle.Danger,
+                )
             }
         }
     }
-}
-
-@Composable
-private fun Field(value: String, onChange: (String) -> Unit, placeholder: String) {
-    val colors = LocalInterstellarColors.current
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder, color = colors.textTertiary, fontSize = 13.sp) },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = colors.text,
-            unfocusedTextColor = colors.text,
-            focusedBorderColor = colors.primaryBorder,
-            unfocusedBorderColor = colors.border,
-            cursorColor = colors.primary,
-        ),
-    )
 }
