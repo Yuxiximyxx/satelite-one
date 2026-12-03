@@ -54,7 +54,7 @@ import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
-import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 
 private var onThemeChanged: (() -> Unit)? = null
 
@@ -97,7 +97,11 @@ private fun isIgnoringBatteryOptimizations(context: android.content.Context): Bo
  * squares, no separators) and right-aligned controls.
  */
 @Composable
-fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit = {}) {
+fun SettingsPage(
+    onOpen: (SettingsSubPage) -> Unit,
+    onProxyChanged: () -> Unit = {},
+    onSplitRulesEnabled: (Boolean) -> Unit = {},
+) {
     val colors = LocalInterstellarColors.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var themeMode by remember { mutableStateOf(Settings.themeMode) }
@@ -184,9 +188,26 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
 
         Spacer(Modifier.height(22.dp))
 
-        // ---- 分流 ----
+        // ---- 分流（本页是分流配置的唯一入口）----
         PrefSectionLabel(stringResource(R.string.settings_section_split))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+            var splitMaster by remember { mutableStateOf(Settings.splitRulesEnabled) }
+            val hasEnabledRules = CustomRulesStore.rules.any { it.enabled }
+            val splitActive = hasEnabledRules && splitMaster &&
+                Settings.outboundMode == com.interstellar.proxy.data.config.ConfigBuilder.OutboundMode.RULE
+            PrefToggleRow(
+                title = stringResource(R.string.nodes_split_rules_title),
+                desc = when {
+                    !hasEnabledRules -> stringResource(R.string.nodes_split_rules_no_rules)
+                    splitActive -> stringResource(R.string.nodes_split_rules_active)
+                    else -> stringResource(R.string.nodes_split_rules_off)
+                },
+                checked = splitMaster,
+                onChange = {
+                    splitMaster = it
+                    onSplitRulesEnabled(it)
+                },
+            )
             PrefNavRow(
                 title = stringResource(R.string.settings_per_app_title),
                 desc = stringResource(R.string.settings_per_app_desc),
@@ -425,7 +446,7 @@ fun SettingsPage(onOpen: (SettingsSubPage) -> Unit, onProxyChanged: () -> Unit =
             PrefNavRow(title = stringResource(R.string.settings_core_title), value = "sing-box 1.14.0")
         }
 
-        Spacer(Modifier.height(LocalDockBottomInset.current.coerceAtLeast(20.dp)))
+        DockScrollBottomSpacer()
     }
 }
 

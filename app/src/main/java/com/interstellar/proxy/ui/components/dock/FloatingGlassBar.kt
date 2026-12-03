@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -87,6 +88,12 @@ val LocalDockBottomInset = compositionLocalOf { 0.dp }
 /** 栏高 + 底间隙 + 16.dp + 导航条 inset（规格 §2.2）。 */
 fun dockScrollBottomInset(navBottom: Dp): Dp =
     DOCK_HEIGHT + DOCK_BOTTOM_GAP + 16.dp + navBottom
+
+/** 滚动区底部留白，消费宿主写入的 [LocalDockBottomInset]（无底栏的子页为 0）。 */
+@Composable
+fun DockScrollBottomSpacer() {
+    Spacer(Modifier.height(LocalDockBottomInset.current))
+}
 
 /** 悬浮 Dock 每栏槽宽。 */
 val DOCK_SLOT_WIDTH = 72.dp
