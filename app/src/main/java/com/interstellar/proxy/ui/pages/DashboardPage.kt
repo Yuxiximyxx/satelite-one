@@ -370,7 +370,6 @@ fun DashboardPage(
             ) {
                 InstrumentCard(
                     caption = stringResource(R.string.dash_caption_core),
-                    onClick = { onOpenSubPage(SettingsSubPage.Logs) },
                     modifier = Modifier.weight(1f),
                     secondary = {
                         val coreLabel = when (coreKind) {
