@@ -75,7 +75,7 @@ import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
 import com.interstellar.proxy.core.CoreGroup
-import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 
 private const val CORE_VERSION = "sing-box 1.14.0"
 private const val MIHOMO_VERSION = "mihomo v1.19.30"
@@ -106,7 +106,6 @@ fun DashboardPage(
     val history by viewModel.history.collectAsState()
     val routingMode by viewModel.routingMode.collectAsState()
     val coreKind by viewModel.coreKind.collectAsState()
-    val proxyScope by viewModel.proxyScope.collectAsState()
     val mihomoConnectionCount by viewModel.mihomoConnectionCount.collectAsState()
     val probe by viewModel.probe.collectAsState()
     var showIpRisk by remember { mutableStateOf(false) }
@@ -289,13 +288,13 @@ fun DashboardPage(
 
             Spacer(Modifier.height(12.dp))
 
-            // ── 状态标签: 居中三胶囊, 点击进入对应设置 ──
+            // ── 状态标签: 路由模式与切换模式是连着时常用快捷入口；
+            // 应用分流只在设置里配置，不再在此重复。
             val routingLabel = when (routingMode) {
                 "global" -> stringResource(R.string.dash_route_global)
                 "direct" -> stringResource(R.string.dash_route_direct)
                 else -> stringResource(R.string.dash_route_rule)
             }
-            val scopeOn = proxyScope.on
             val switchModeLabel = when (storedSelected) {
                 ConfigBuilder.AUTO_TAG -> stringResource(R.string.dash_mode_auto)
                 ConfigBuilder.SMART_TAG -> stringResource(R.string.dash_mode_smart)
@@ -308,10 +307,6 @@ fun DashboardPage(
             ) {
                 StatusChip(label = stringResource(R.string.dash_label_route), value = routingLabel) {
                     onOpenSubPage(SettingsSubPage.Proxy)
-                }
-                Spacer(Modifier.width(10.dp))
-                StatusChip(label = stringResource(R.string.dash_label_scope), value = if (scopeOn) stringResource(R.string.dash_scope_on) else stringResource(R.string.dash_scope_off)) {
-                    onOpenSubPage(SettingsSubPage.PerApp)
                 }
                 Spacer(Modifier.width(10.dp))
                 StatusChip(label = stringResource(R.string.dash_label_switch), value = switchModeLabel) {
@@ -591,7 +586,7 @@ fun DashboardPage(
                 }
             }
 
-            Spacer(Modifier.height(LocalDockBottomInset.current))
+            DockScrollBottomSpacer()
         }
         val exitIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
             ?: Settings.lastExitIp.takeIf { it.isNotBlank() }

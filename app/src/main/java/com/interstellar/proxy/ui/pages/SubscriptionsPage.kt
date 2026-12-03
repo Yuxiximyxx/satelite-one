@@ -66,7 +66,7 @@ import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
-import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -217,7 +217,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     }
                 }
             }
-            Spacer(Modifier.height(LocalDockBottomInset.current.coerceAtLeast(20.dp)))
+            DockScrollBottomSpacer()
         }
         }
         SubscriptionsToast(viewModel, Modifier.align(Alignment.BottomCenter))

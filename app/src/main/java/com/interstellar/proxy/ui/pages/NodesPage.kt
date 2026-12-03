@@ -58,7 +58,6 @@ import com.interstellar.proxy.data.config.ConfigBuilder
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
-import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
@@ -101,7 +100,6 @@ fun NodesPage(viewModel: AppViewModel) {
     val delays by viewModel.delays.collectAsState()
     val testing by viewModel.testing.collectAsState()
     val message by viewModel.message.collectAsState()
-    val splitRules by viewModel.splitRuleStatus.collectAsState()
     val subscriptions by viewModel.subscriptions.collectAsState()
     val activeId by viewModel.activeSubscriptionId.collectAsState()
     val mixEnabled by viewModel.mixEnabled.collectAsState()
@@ -303,29 +301,7 @@ fun NodesPage(viewModel: AppViewModel) {
             return@Column
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 10.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(stringResource(R.string.nodes_split_rules_title), color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    when {
-                        !splitRules.hasEnabledRules -> stringResource(R.string.nodes_split_rules_no_rules)
-                        splitRules.active -> stringResource(R.string.nodes_split_rules_active)
-                        else -> stringResource(R.string.nodes_split_rules_off)
-                    },
-                    color = colors.textTertiary,
-                    fontSize = 12.sp,
-                )
-            }
-            MxSwitch(
-                checked = splitRules.masterEnabled,
-                onChange = { viewModel.setSplitRulesEnabled(it) },
-            )
-        }
+        // 分流规则总开关已收拢到设置「分流」区块，本页只负责选节点。
 
         // ── 分组 tab: 虚拟 自动/智能 置前(仅程序生成配置),后跟真实分组 ──
         val tabs = buildList {
