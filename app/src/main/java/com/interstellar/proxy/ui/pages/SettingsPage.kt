@@ -443,7 +443,7 @@ fun SettingsPage(
             )
             PrefNavRow(title = stringResource(R.string.settings_version_title), value = BuildConfig.VERSION_NAME)
             UpdateCheckRow()
-            PrefNavRow(title = stringResource(R.string.settings_core_title), value = "sing-box 1.14.0")
+            PrefNavRow(title = stringResource(R.string.settings_core_title), value = Settings.coreKind.displayName)
         }
 
         DockScrollBottomSpacer()
@@ -668,9 +668,11 @@ private fun PrefNavRow(
                 fontSize = 14.sp,
                 maxLines = 1,
             )
-            Spacer(Modifier.width(6.dp))
+            if (onClick != null) Spacer(Modifier.width(6.dp))
         }
-        Text("›", color = colors.textTertiary, fontSize = 20.sp)
+        if (onClick != null) {
+            Text("›", color = colors.textTertiary, fontSize = 20.sp)
+        }
     }
 }
 
@@ -758,14 +760,14 @@ private fun AccentDot(preset: Accents.Preset, selected: Boolean, modifier: Modif
 }
 
 /**
- * 分流专用设置页: 路由模式 + 应用分流(白/黑名单) + 规则细则 + 规则入口。
- * 首页的状态行跳到这里做实际修改(首页只报状态)。
+ * 分流专用设置页: 路由模式、规则细则、自定义规则入口与规则文件。
+ * 应用分流名单在设置主页进入 PerApp 页编辑，不在此重复。
+ * 首页的「路由模式」芯片跳到这里做实际修改（首页只报状态）。
  */
 @Composable
 fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen: (SettingsSubPage) -> Unit) {
     val colors = LocalInterstellarColors.current
     val routingMode by viewModel.routingMode.collectAsState()
-    val proxyScope by viewModel.proxyScope.collectAsState()
 
     Column(
         modifier = Modifier
