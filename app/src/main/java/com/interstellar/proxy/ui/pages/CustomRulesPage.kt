@@ -87,6 +87,42 @@ fun CustomRulesPage(viewModel: AppViewModel) {
 
         Spacer(Modifier.height(8.dp))
 
+        var tryHost by remember { mutableStateOf("") }
+        MxTextField(
+            value = tryHost,
+            onValueChange = { tryHost = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = stringResource(R.string.rules_try_match_hint),
+        )
+        val tryResult = remember(tryHost, rules) {
+            val host = tryHost.trim().lowercase().trim('.')
+            if (host.isEmpty()) null
+            else {
+                rules.firstOrNull { rule ->
+                    if (!rule.enabled) return@firstOrNull false
+                    val d = rule.domain.trim().lowercase().trim('.')
+                    if (d.isEmpty()) return@firstOrNull false
+                    host == d || host.endsWith(".$d") || host.contains(d)
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            when {
+                tryHost.isBlank() -> stringResource(R.string.rules_try_match_note)
+                tryResult == null -> stringResource(R.string.rules_try_match_miss)
+                else -> stringResource(
+                    R.string.rules_try_match_hit,
+                    tryResult.domain,
+                    tryResult.action.localizedLabel(),
+                )
+            },
+            color = if (tryResult != null) colors.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+
         if (rules.isEmpty()) {
             Box(
                 modifier = Modifier

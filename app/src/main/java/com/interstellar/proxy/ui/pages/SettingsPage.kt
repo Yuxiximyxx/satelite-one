@@ -53,6 +53,7 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.data.net.AppUpdateChecker
 import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxHelpIcon
 import com.interstellar.proxy.ui.components.miuix.MxTitleWithHelp
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
@@ -304,6 +305,11 @@ fun SettingsPage(
         PrefSectionLabel(stringResource(R.string.settings_section_diagnostics))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             PrefNavRow(
+                title = stringResource(R.string.settings_subpage_connections),
+                help = stringResource(R.string.conn_empty),
+                onClick = { onOpen(SettingsSubPage.Connections) },
+            )
+            PrefNavRow(
                 title = stringResource(R.string.settings_subpage_logs),
                 help = stringResource(R.string.settings_logs_desc),
                 onClick = { onOpen(SettingsSubPage.Logs) },
@@ -325,6 +331,7 @@ fun SettingsPage(
             var bodyTpl by remember { mutableStateOf(Settings.notificationBodyTemplate) }
             var tileLabelTpl by remember { mutableStateOf(Settings.tileLabelTemplate) }
             var tileSubtitleTpl by remember { mutableStateOf(Settings.tileSubtitleTemplate) }
+            var editingTpl by remember { mutableStateOf<String?>(null) }
             PrefToggleRow(
                 title = stringResource(R.string.settings_dynamic_notification_title),
                 help = stringResource(R.string.settings_dynamic_notification_desc),
@@ -334,103 +341,145 @@ fun SettingsPage(
                     Settings.dynamicNotification = it
                 },
             )
-            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                MxTextField(
-                    value = titleTpl,
-                    onValueChange = {
-                        titleTpl = it
-                        Settings.notificationTitleTemplate = it
-                    },
-                    label = stringResource(R.string.settings_notification_title_tpl),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                MxTextField(
-                    value = bodyTpl,
-                    onValueChange = {
-                        bodyTpl = it
-                        Settings.notificationBodyTemplate = it
-                    },
-                    label = stringResource(R.string.settings_notification_body_tpl),
-                    singleLine = false,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                MxTextField(
-                    value = tileLabelTpl,
-                    onValueChange = {
-                        tileLabelTpl = it
-                        Settings.tileLabelTemplate = it
-                    },
-                    label = stringResource(R.string.settings_tile_label_tpl),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                MxTextField(
-                    value = tileSubtitleTpl,
-                    onValueChange = {
-                        tileSubtitleTpl = it
-                        Settings.tileSubtitleTemplate = it
-                    },
-                    label = stringResource(R.string.settings_tile_subtitle_tpl),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    stringResource(R.string.settings_status_copy_preview),
-                    color = LocalInterstellarColors.current.textTertiary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(4.dp))
-                val previewStatus = stringResource(R.string.status_started)
-                val previewValues = StatusCopyTemplates.snapshot(context, previewStatus)
-                val previewTitle = StatusCopyTemplates.titleOrDefault(
-                    titleTpl,
-                    previewValues,
-                    stringResource(R.string.app_tagline),
-                )
-                val previewBody = StatusCopyTemplates.bodyOrDefault(
-                    bodyTpl,
-                    previewValues,
-                    if (dynamicNotification) {
-                        "${previewValues["up"]} ↑  ${previewValues["down"]} ↓"
-                    } else {
-                        previewStatus
-                    },
-                )
-                val previewTileLabel = StatusCopyTemplates.titleOrDefault(
-                    tileLabelTpl,
-                    previewValues,
-                    stringResource(R.string.app_name),
-                )
-                val previewTileSub = StatusCopyTemplates.bodyOrDefault(
-                    tileSubtitleTpl,
-                    previewValues,
-                    previewStatus,
-                )
-                Text(previewTitle, color = LocalInterstellarColors.current.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(2.dp))
-                Text(previewBody, color = LocalInterstellarColors.current.textSecondary, fontSize = 13.sp)
-                Spacer(Modifier.height(6.dp))
-                Text(previewTileLabel, color = LocalInterstellarColors.current.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text(previewTileSub, color = LocalInterstellarColors.current.textSecondary, fontSize = 12.sp)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    stringResource(R.string.settings_status_copy_reset),
-                    color = LocalInterstellarColors.current.accent,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clickable {
-                        titleTpl = ""
-                        bodyTpl = ""
-                        tileLabelTpl = ""
-                        tileSubtitleTpl = ""
-                        Settings.notificationTitleTemplate = ""
-                        Settings.notificationBodyTemplate = ""
-                        Settings.tileLabelTemplate = ""
-                        Settings.tileSubtitleTemplate = ""
-                    },
-                )
+            fun tplValue(raw: String) =
+                raw.trim().ifBlank { null }
+            PrefNavRow(
+                title = stringResource(R.string.settings_notification_title_tpl),
+                value = tplValue(titleTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "title" },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_notification_body_tpl),
+                value = tplValue(bodyTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "body" },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_tile_label_tpl),
+                value = tplValue(tileLabelTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "tileLabel" },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_tile_subtitle_tpl),
+                value = tplValue(tileSubtitleTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "tileSubtitle" },
+            )
+            val previewStatus = stringResource(R.string.status_started)
+            val previewValues = StatusCopyTemplates.snapshot(context, previewStatus)
+            val previewTitle = StatusCopyTemplates.titleOrDefault(
+                titleTpl,
+                previewValues,
+                stringResource(R.string.app_tagline),
+            )
+            val previewBody = StatusCopyTemplates.bodyOrDefault(
+                bodyTpl,
+                previewValues,
+                if (dynamicNotification) {
+                    "${previewValues["up"]} ↑  ${previewValues["down"]} ↓"
+                } else {
+                    previewStatus
+                },
+            )
+            val previewTileLabel = StatusCopyTemplates.titleOrDefault(
+                tileLabelTpl,
+                previewValues,
+                stringResource(R.string.app_name),
+            )
+            val previewTileSub = StatusCopyTemplates.bodyOrDefault(
+                tileSubtitleTpl,
+                previewValues,
+                previewStatus,
+            )
+            PrefRowShell(
+                title = stringResource(R.string.settings_status_copy_preview_title),
+                desc = listOf(previewTitle, previewBody, previewTileLabel, previewTileSub).joinToString("\n"),
+            ) {}
+            PrefNavRow(
+                title = stringResource(R.string.settings_status_copy_reset),
+                onClick = {
+                    titleTpl = ""
+                    bodyTpl = ""
+                    tileLabelTpl = ""
+                    tileSubtitleTpl = ""
+                    Settings.notificationTitleTemplate = ""
+                    Settings.notificationBodyTemplate = ""
+                    Settings.tileLabelTemplate = ""
+                    Settings.tileSubtitleTemplate = ""
+                },
+            )
+            val editKey = editingTpl
+            if (editKey != null) {
+                var draft by remember(editKey) {
+                    mutableStateOf(
+                        when (editKey) {
+                            "title" -> titleTpl
+                            "body" -> bodyTpl
+                            "tileLabel" -> tileLabelTpl
+                            else -> tileSubtitleTpl
+                        },
+                    )
+                }
+                val editTitle = when (editKey) {
+                    "title" -> stringResource(R.string.settings_notification_title_tpl)
+                    "body" -> stringResource(R.string.settings_notification_body_tpl)
+                    "tileLabel" -> stringResource(R.string.settings_tile_label_tpl)
+                    else -> stringResource(R.string.settings_tile_subtitle_tpl)
+                }
+                MxDialog(
+                    show = true,
+                    onDismissRequest = { editingTpl = null },
+                    title = editTitle,
+                ) {
+                    MxTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        label = editTitle,
+                        singleLine = editKey != "body",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        Text(
+                            stringResource(R.string.subs_cancel),
+                            color = LocalInterstellarColors.current.textSecondary,
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .clickable { editingTpl = null }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                        Text(
+                            stringResource(R.string.help_got_it),
+                            color = LocalInterstellarColors.current.accent,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clickable {
+                                    when (editKey) {
+                                        "title" -> {
+                                            titleTpl = draft
+                                            Settings.notificationTitleTemplate = draft
+                                        }
+                                        "body" -> {
+                                            bodyTpl = draft
+                                            Settings.notificationBodyTemplate = draft
+                                        }
+                                        "tileLabel" -> {
+                                            tileLabelTpl = draft
+                                            Settings.tileLabelTemplate = draft
+                                        }
+                                        else -> {
+                                            tileSubtitleTpl = draft
+                                            Settings.tileSubtitleTemplate = draft
+                                        }
+                                    }
+                                    editingTpl = null
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
             }
         }
 
@@ -456,6 +505,16 @@ fun SettingsPage(
             onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
         }
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+            var startOnBoot by remember { mutableStateOf(Settings.startOnBoot) }
+            PrefToggleRow(
+                title = stringResource(R.string.settings_start_on_boot_title),
+                help = stringResource(R.string.settings_start_on_boot_desc),
+                checked = startOnBoot,
+                onChange = {
+                    startOnBoot = it
+                    Settings.startOnBoot = it
+                },
+            )
             PrefNavRow(
                 title = stringResource(R.string.settings_battery_title),
                 desc = if (batteryIgnored) {

@@ -1,5 +1,12 @@
 package com.interstellar.proxy.ui.pages
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
+import androidx.compose.material.icons.filled.QrCodeScanner
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -72,7 +79,6 @@ import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 @Composable
 fun SubscriptionsPage(viewModel: AppViewModel) {
     val colors = LocalInterstellarColors.current
-    val context = androidx.compose.ui.platform.LocalContext.current
     val subscriptions by viewModel.subscriptions.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
     val activeId by viewModel.activeSubscriptionId.collectAsState()
@@ -80,11 +86,33 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
     val mixIds by viewModel.mixSubscriptionIds.collectAsState()
     val useRawConfig by viewModel.useRawConfig.collectAsState()
     var showAdd by remember { mutableStateOf(false) }
+    var scanSeedUrl by remember { mutableStateOf("") }
+    var scanSeedText by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        val raw = result.contents?.trim().orEmpty()
+        if (raw.isEmpty()) {
+            Toast.makeText(context, context.getString(R.string.subs_scan_failed), Toast.LENGTH_SHORT).show()
+        } else if (raw.startsWith("http://") || raw.startsWith("https://") ||
+            raw.startsWith("clash://") || raw.startsWith("clashmeta://") ||
+            raw.startsWith("satelite://")
+        ) {
+            scanSeedUrl = raw
+            scanSeedText = ""
+            showAdd = true
+        } else {
+            scanSeedUrl = ""
+            scanSeedText = raw
+            showAdd = true
+        }
+    }
     var editTarget by remember { mutableStateOf<SubscriptionRepository.Subscription?>(null) }
     var deleteTarget by remember { mutableStateOf<SubscriptionRepository.Subscription?>(null) }
     var autoUpdate by remember { mutableStateOf(Settings.autoUpdateEnabled) }
     var interval by remember { mutableStateOf(Settings.autoUpdateIntervalHours) }
-    var settingsExpanded by remember { mutableStateOf(false) }
+    var settingsExpanded by remember {
+        mutableStateOf(Settings.subsSettingsExpanded)
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         PullToRefreshBox(
@@ -102,16 +130,39 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 kicker = "SUBSCRIPTIONS",
                 title = stringResource(R.string.subs_title),
                 trailing = {
-                    Text(
-                        stringResource(R.string.subs_add),
-                        color = colors.accent,
-                        fontSize = 14.sp,
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable { showAdd = true }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Filled.QrCodeScanner,
+                            contentDescription = stringResource(R.string.subs_scan_qr_cd),
+                            tint = colors.accent,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clickable {
+                                    scanLauncher.launch(
+                                        ScanOptions()
+                                            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                                            .setPrompt(context.getString(R.string.subs_scan_qr))
+                                            .setBeepEnabled(false)
+                                            .setOrientationLocked(true),
+                                    )
+                                },
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            stringResource(R.string.subs_add),
+                            color = colors.accent,
+                            fontSize = 14.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable {
+                                    scanSeedUrl = ""
+                                    scanSeedText = ""
+                                    showAdd = true
+                                }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                        )
+                    }
                 },
             )
 
@@ -140,7 +191,10 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 title = stringResource(R.string.subs_settings_title),
                 summary = settingsSummary,
                 expanded = settingsExpanded,
-                onToggle = { settingsExpanded = !settingsExpanded },
+                onToggle = {
+                    settingsExpanded = !settingsExpanded
+                    Settings.subsSettingsExpanded = settingsExpanded
+                },
             ) {
                 MxSectionLabel(stringResource(R.string.subs_config_mode_section))
                 MxToggleRow(
@@ -290,7 +344,13 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
             loading = adding,
             onCancel = { viewModel.cancelAddSubscription() },
             error = addError,
-            onDismiss = { showAdd = false },
+            onDismiss = {
+                showAdd = false
+                scanSeedUrl = ""
+                scanSeedText = ""
+            },
+            initialUrl = scanSeedUrl,
+            initialText = scanSeedText,
             onAddUrl = { name, url ->
                 viewModel.addSubscriptionFromUrl(name, url)
             },

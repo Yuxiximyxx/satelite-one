@@ -246,9 +246,9 @@
     <string name="adddlg_import">导入</string>
     <string name="conn_active_count">活跃 %1$d</string>
     <string name="conn_close_all">全部断开</string>
-    <string name="conn_search_hint">搜索域名 / 规则</string>
+    <string name="conn_search_hint">搜索域名 / 目标 / 规则 / 进程</string>
     <string name="conn_kernel_not_running">内核未运行</string>
-    <string name="conn_empty">暂无连接</string>
+    <string name="conn_empty">暂无活跃连接。连接列表仅在 sing-box / mihomo 内核下可用；Xray 不提供连接监视。</string>
     <string name="conn_syncing">正在同步连接…</string>
     <string name="conn_detail_title">连接详情</string>
     <string name="conn_closed">已断开</string>
@@ -328,7 +328,7 @@
     <string name="main_back">返回</string>
     <string name="settings_title">设置</string>
     <string name="settings_subpage_per_app">分应用代理</string>
-    <string name="settings_subpage_connections">监控</string>
+    <string name="settings_subpage_connections">连接</string>
     <string name="settings_subpage_logs">系统日志</string>
     <string name="settings_subpage_rules">路由规则</string>
     <string name="settings_subpage_dns">DNS 解析</string>
@@ -557,4 +557,19 @@
     <string name="settings_backup_export_failed">导出失败：%1$s</string>
     <string name="settings_backup_import_failed">导入失败：%1$s</string>
     <string name="settings_backup_invalid">不是有效的备份文件</string>
+
+    <string name="settings_start_on_boot_title">开机后自动连接</string>
+    <string name="settings_start_on_boot_desc">仅当上次退出前处于已连接，且系统已授予 VPN 权限时，开机后自动启动（默认关闭）</string>
+    <string name="conn_copied">已复制</string>
+    <string name="conn_empty_xray">当前为 Xray 内核，不提供连接监视；可切换到 sing-box 或 mihomo。</string>
+    <string name="conn_filter_empty">无匹配连接</string>
+    <string name="rules_try_match_hint">输入域名试匹配（按已启用规则顺序，后缀/包含）</string>
+    <string name="rules_try_match_hit">命中：%1$s → %2$s</string>
+    <string name="rules_try_match_miss">未命中已启用规则（预览，未必与内核完全一致）</string>
+    <string name="rules_try_match_note">试匹配仅按本页规则顺序做域名后缀/关键字预览，不代表三内核真实路由结果。</string>
+    <string name="subs_scan_qr">扫码导入</string>
+    <string name="subs_scan_qr_cd">扫描二维码导入订阅</string>
+    <string name="subs_scan_failed">未识别到可用内容</string>
+    <string name="settings_status_copy_preview_title">预览效果</string>
+    <string name="settings_tpl_unset">使用默认</string>
 </resources>

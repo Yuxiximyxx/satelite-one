@@ -1,5 +1,9 @@
 package com.interstellar.proxy.ui.pages
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -37,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.R
 import com.interstellar.proxy.constant.Status
+import com.interstellar.proxy.core.CoreKind
+import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.ui.ActiveConnection
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.ConnectionsViewModel
@@ -109,21 +116,39 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
         )
         Spacer(Modifier.height(10.dp))
 
+        val supportsConnections = when (Settings.coreKind) {
+            CoreKind.SINGBOX, CoreKind.MIHOMO -> true
+            CoreKind.XRAY -> false
+        }
         when {
             !kernelUp -> EmptyHint(text = stringResource(R.string.conn_kernel_not_running))
+            !supportsConnections -> EmptyHint(text = stringResource(R.string.conn_empty_xray))
             connections.isEmpty() -> EmptyHint(
                 text = if (connected) stringResource(R.string.conn_empty) else stringResource(R.string.conn_syncing),
             )
             else -> {
-                val filtered = connections.filter {
-                    search.isBlank() || it.domain.contains(search, true) ||
-                        it.rule.contains(search, true)
-                }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(filtered, key = { it.id }) { conn ->
-                        ConnectionRow(conn, onOpen = { detailId = conn.id }) { viewModel.closeConnection(conn.id) }
+                val filtered = connections.filter { c ->
+                    if (search.isBlank()) true
+                    else {
+                        val q = search
+                        c.domain.contains(q, true) ||
+                            c.destination.contains(q, true) ||
+                            c.rule.contains(q, true) ||
+                            (c.process?.contains(q, true) == true) ||
+                            c.chains.any { it.contains(q, true) }
                     }
-                    item { Spacer(Modifier.height(12.dp)) }
+                }
+                if (filtered.isEmpty()) {
+                    EmptyHint(text = stringResource(R.string.conn_filter_empty))
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(filtered, key = { it.id }) { conn ->
+                            ConnectionRow(conn, onOpen = { detailId = conn.id }) {
+                                viewModel.closeConnection(conn.id)
+                            }
+                        }
+                        item { Spacer(Modifier.height(12.dp)) }
+                    }
                 }
             }
         }
@@ -294,9 +319,23 @@ private fun ConnectionDetailSheet(
 }
 
 @Composable
-private fun DetailText(label: String, value: String) {
+private fun DetailText(label: String, value: String, copyable: Boolean = true) {
     val scheme = MiuixTheme.colorScheme
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp)
+            .then(
+                if (copyable && value.isNotBlank() && value != "—") {
+                    Modifier.clickable {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText(label, value))
+                        Toast.makeText(context, context.getString(R.string.conn_copied), Toast.LENGTH_SHORT).show()
+                    }
+                } else Modifier,
+            ),
+    ) {
         Text(
             label,
             color = scheme.onSurfaceVariantSummary,
