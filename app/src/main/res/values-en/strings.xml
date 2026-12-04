@@ -527,4 +527,15 @@
     <string name="settings_status_copy_placeholders_desc">Leave a field blank to keep the current default. Notification title defaults to the tagline or node name, and the body to connection status; with live notification on, the body shows up/down speed. The tile label defaults to the app name, and the subtitle to Connected or Offline. Some systems may ignore a custom tile label.</string>
     <string name="settings_status_copy_preview">Preview</string>
     <string name="settings_status_copy_reset">Reset defaults</string>
+
+    <string name="subs_settings_title">Subscription settings</string>
+    <string name="subs_settings_autoupdate_on">Auto-update %1$s</string>
+    <string name="subs_settings_autoupdate_off">Auto-update off</string>
+    <string name="subs_settings_summary_mix">Mix · %1$d/%2$d checked · %3$s</string>
+    <string name="subs_settings_summary_raw">Raw config · %1$s</string>
+    <string name="nodes_groups_title">Node groups</string>
+
+    <string name="help_icon_cd">Help</string>
+    <string name="help_dialog_title">Help</string>
+    <string name="help_got_it">Got it</string>
 </resources>

@@ -46,7 +46,8 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.data.net.AppUpdateChecker
 import com.interstellar.proxy.ui.components.miuix.MxCard
-import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
+import com.interstellar.proxy.ui.components.miuix.MxHelpIcon
+import com.interstellar.proxy.ui.components.miuix.MxTitleWithHelp
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
@@ -126,7 +127,7 @@ fun SettingsPage(
             var heroStyle by remember { mutableStateOf(Settings.heroStyle) }
             PrefSegRow(
                 title = stringResource(R.string.settings_theme_title),
-                desc = stringResource(R.string.settings_theme_desc),
+                help = stringResource(R.string.settings_theme_desc),
                 items = listOf(
                     stringResource(R.string.settings_theme_system),
                     stringResource(R.string.settings_theme_light),
@@ -142,7 +143,7 @@ fun SettingsPage(
             )
             PrefSegRow(
                 title = stringResource(R.string.settings_hero_style_title),
-                desc = stringResource(R.string.settings_hero_style_desc),
+                help = stringResource(R.string.settings_hero_style_desc),
                 items = listOf(
                     stringResource(R.string.settings_hero_smiley),
                     stringResource(R.string.settings_hero_orbit),
@@ -155,12 +156,12 @@ fun SettingsPage(
             )
             PrefSwatchRow(
                 title = stringResource(R.string.settings_accent_title),
-                desc = stringResource(R.string.settings_accent_desc),
+                help = stringResource(R.string.settings_accent_desc),
             )
             var appLanguage by remember { mutableStateOf(Settings.appLanguage) }
             PrefSegRow(
                 title = androidx.compose.ui.res.stringResource(R.string.settings_language_title),
-                desc = androidx.compose.ui.res.stringResource(R.string.settings_language_desc),
+                help = androidx.compose.ui.res.stringResource(R.string.settings_language_desc),
                 items = listOf(
                     androidx.compose.ui.res.stringResource(R.string.settings_language_system),
                     "中文",
@@ -210,7 +211,7 @@ fun SettingsPage(
             )
             PrefNavRow(
                 title = stringResource(R.string.settings_per_app_title),
-                desc = stringResource(R.string.settings_per_app_desc),
+                help = stringResource(R.string.settings_per_app_desc),
                 value = when {
                     !Settings.perAppProxyEnabled -> stringResource(R.string.settings_per_app_disabled)
                     Settings.perAppProxyMode == Settings.PER_APP_PROXY_INCLUDE ->
@@ -222,7 +223,7 @@ fun SettingsPage(
             )
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_proxy),
-                desc = stringResource(R.string.settings_routing_desc),
+                help = stringResource(R.string.settings_routing_desc),
                 value = when (Settings.outboundMode) {
                     com.interstellar.proxy.data.config.ConfigBuilder.OutboundMode.GLOBAL ->
                         stringResource(R.string.settings_mode_global)
@@ -236,7 +237,7 @@ fun SettingsPage(
             val dnsOn = DnsOverridesStore.entries.count { it.enabled }
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_dns),
-                desc = stringResource(R.string.settings_dns_desc),
+                help = stringResource(R.string.settings_dns_desc),
                 value = when {
                     dnsTotal == 0 -> stringResource(R.string.settings_not_set)
                     else -> stringResource(R.string.settings_enabled_count, dnsOn)
@@ -252,7 +253,7 @@ fun SettingsPage(
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_logs),
-                desc = stringResource(R.string.settings_logs_desc),
+                help = stringResource(R.string.settings_logs_desc),
                 onClick = { onOpen(SettingsSubPage.Logs) },
             )
         }
@@ -261,7 +262,11 @@ fun SettingsPage(
         Spacer(Modifier.height(22.dp))
 
         // ---- 通知与快捷开关 ----
-        PrefSectionLabel(stringResource(R.string.settings_section_status_copy))
+        PrefSectionLabel(
+            stringResource(R.string.settings_section_status_copy),
+            help = stringResource(R.string.settings_status_copy_placeholders) + "\n\n" +
+                stringResource(R.string.settings_status_copy_placeholders_desc),
+        )
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             var dynamicNotification by remember { mutableStateOf(Settings.dynamicNotification) }
             var titleTpl by remember { mutableStateOf(Settings.notificationTitleTemplate) }
@@ -270,7 +275,7 @@ fun SettingsPage(
             var tileSubtitleTpl by remember { mutableStateOf(Settings.tileSubtitleTemplate) }
             PrefToggleRow(
                 title = stringResource(R.string.settings_dynamic_notification_title),
-                desc = stringResource(R.string.settings_dynamic_notification_desc),
+                help = stringResource(R.string.settings_dynamic_notification_desc),
                 checked = dynamicNotification,
                 onChange = {
                     dynamicNotification = it
@@ -317,19 +322,6 @@ fun SettingsPage(
                     },
                     label = stringResource(R.string.settings_tile_subtitle_tpl),
                     modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    stringResource(R.string.settings_status_copy_placeholders),
-                    color = LocalInterstellarColors.current.textSecondary,
-                    fontSize = 12.sp,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.settings_status_copy_placeholders_desc),
-                    color = LocalInterstellarColors.current.textTertiary,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -452,16 +444,24 @@ fun SettingsPage(
 
 /** Uppercase wide-tracked section label, reference style. */
 @Composable
-private fun PrefSectionLabel(text: String) {
+private fun PrefSectionLabel(text: String, help: String? = null) {
     val colors = LocalInterstellarColors.current
-    Text(
-        text,
-        color = colors.textTertiary,
-        fontSize = 11.sp,
-        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-        letterSpacing = 2.sp,
-        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
-    )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 12.dp, end = 4.dp, bottom = 8.dp),
+    ) {
+        Text(
+            text,
+            color = colors.textTertiary,
+            fontSize = 11.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            letterSpacing = 2.sp,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (!help.isNullOrBlank()) {
+            MxHelpIcon(text = help, title = text)
+        }
+    }
 }
 
 /**
@@ -504,6 +504,7 @@ private fun UpdateCheckRow() {
 
     PrefRowShell(
         title = stringResource(R.string.settings_check_update_title),
+        help = stringResource(R.string.settings_check_update_desc),
         desc = when (val r = result) {
             is AppUpdateChecker.Result.UpdateAvailable ->
                 stringResource(R.string.settings_check_update_available, r.latestTag)
@@ -514,7 +515,7 @@ private fun UpdateCheckRow() {
             null -> if (error != null) {
                 stringResource(R.string.settings_check_update_failed, error ?: "")
             } else {
-                stringResource(R.string.settings_check_update_desc)
+                null
             }
         },
         onClick = if (result is AppUpdateChecker.Result.UpdateAvailable) {
@@ -566,6 +567,7 @@ private fun CapsuleAction(text: String, accent: androidx.compose.ui.graphics.Col
 private fun PrefRowShell(
     title: String,
     desc: String? = null,
+    help: String? = null,
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit,
 ) {
@@ -578,8 +580,9 @@ private fun PrefRowShell(
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
+            MxTitleWithHelp(
+                title = title,
+                help = help,
                 color = colors.text,
                 fontSize = 15.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
@@ -603,10 +606,11 @@ private fun PrefRowShell(
 private fun PrefToggleRow(
     title: String,
     desc: String? = null,
+    help: String? = null,
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    PrefRowShell(title = title, desc = desc) {
+    PrefRowShell(title = title, desc = desc, help = help) {
         MxSwitch(checked = checked, onChange = onChange)
     }
 }
@@ -615,6 +619,7 @@ private fun PrefToggleRow(
 private fun PrefSegRow(
     title: String,
     desc: String? = null,
+    help: String? = null,
     items: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
@@ -627,8 +632,9 @@ private fun PrefSegRow(
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Text(
-            title,
+        MxTitleWithHelp(
+            title = title,
+            help = help,
             color = colors.text,
             fontSize = 15.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
@@ -656,11 +662,12 @@ private fun PrefSegRow(
 private fun PrefNavRow(
     title: String,
     desc: String? = null,
+    help: String? = null,
     value: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = LocalInterstellarColors.current
-    PrefRowShell(title = title, desc = desc, onClick = onClick) {
+    PrefRowShell(title = title, desc = desc, help = help, onClick = onClick) {
         if (value != null) {
             Text(
                 value,
@@ -678,21 +685,20 @@ private fun PrefNavRow(
 
 /** Macaron accent dots; the selected one grows and gains a ring. */
 @Composable
-private fun PrefSwatchRow(title: String, desc: String) {
+private fun PrefSwatchRow(title: String, help: String? = null) {
     val colors = LocalInterstellarColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
-        Text(
-            title,
+        MxTitleWithHelp(
+            title = title,
+            help = help,
             color = colors.text,
             fontSize = 15.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
         )
-        Spacer(Modifier.height(2.dp))
-        Text(desc, color = colors.textTertiary, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         Row(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -787,18 +793,21 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
             PrefSegRow(
                 title = stringResource(R.string.settings_mode_title),
-                desc = stringResource(R.string.settings_mode_desc),
+                help = stringResource(R.string.settings_mode_desc) + "\n\n" +
+                    stringResource(R.string.settings_routing_mode_footer),
                 items = modes.map { it.second },
                 selected = modes.indexOfFirst { it.first == routingMode }.coerceAtLeast(0),
                 onSelect = { i -> viewModel.setClashMode(modes[i].first) },
             )
         }
-        MxSectionFooter(stringResource(R.string.settings_routing_mode_footer))
 
         Spacer(Modifier.height(22.dp))
 
         // ---- 规则细则 ----
-        PrefSectionLabel(stringResource(R.string.settings_rule_details))
+        PrefSectionLabel(
+            stringResource(R.string.settings_rule_details),
+            help = stringResource(R.string.settings_whitelist_mode_footer),
+        )
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             var bypassLan by remember { mutableStateOf(Settings.bypassLanEnabled) }
             var bypassCn by remember { mutableStateOf(Settings.bypassCnEnabled) }
@@ -808,7 +817,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             var regionGroups by remember { mutableStateOf(Settings.regionGroupsEnabled) }
             PrefToggleRow(
                 title = stringResource(R.string.settings_bypass_lan_title),
-                desc = stringResource(R.string.settings_bypass_lan_desc),
+                help = stringResource(R.string.settings_bypass_lan_desc),
                 checked = bypassLan,
                 onChange = {
                     bypassLan = it
@@ -818,7 +827,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
             PrefToggleRow(
                 title = stringResource(R.string.settings_bypass_cn_title),
-                desc = stringResource(R.string.settings_bypass_cn_desc),
+                help = stringResource(R.string.settings_bypass_cn_desc),
                 checked = bypassCn,
                 onChange = {
                     bypassCn = it
@@ -828,7 +837,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
             PrefToggleRow(
                 title = stringResource(R.string.settings_overseas_proxy_title),
-                desc = stringResource(R.string.settings_overseas_proxy_desc),
+                help = stringResource(R.string.settings_overseas_proxy_desc),
                 checked = overseasProxy,
                 onChange = {
                     overseasProxy = it
@@ -838,7 +847,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
             PrefSegRow(
                 title = stringResource(R.string.settings_fallback_title),
-                desc = stringResource(R.string.settings_fallback_desc),
+                help = stringResource(R.string.settings_fallback_desc),
                 items = listOf(
                     stringResource(R.string.rule_action_proxy),
                     stringResource(R.string.rule_action_direct),
@@ -852,7 +861,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
             PrefToggleRow(
                 title = stringResource(R.string.settings_adblock_title),
-                desc = stringResource(R.string.settings_adblock_desc),
+                help = stringResource(R.string.settings_adblock_desc),
                 checked = adBlock,
                 onChange = {
                     adBlock = it
@@ -862,7 +871,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
             PrefToggleRow(
                 title = stringResource(R.string.settings_region_groups_title),
-                desc = stringResource(R.string.settings_region_groups_desc),
+                help = stringResource(R.string.settings_region_groups_desc),
                 checked = regionGroups,
                 onChange = {
                     regionGroups = it
@@ -871,8 +880,6 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 },
             )
         }
-        MxSectionFooter(stringResource(R.string.settings_whitelist_mode_footer))
-
         Spacer(Modifier.height(22.dp))
 
         // ---- 规则入口 ----
@@ -881,7 +888,8 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             val ruleOn = com.interstellar.proxy.data.SimpleRulesStore.rules.count { it.enabled }
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_rules),
-                desc = stringResource(R.string.settings_custom_rules_desc),
+                help = stringResource(R.string.settings_custom_rules_desc) + "\n\n" +
+                    stringResource(R.string.settings_custom_rules_footer),
                 value = if (ruleOn == 0) {
                     stringResource(R.string.settings_not_set)
                 } else {
@@ -890,7 +898,6 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 onClick = { onOpen(SettingsSubPage.Rules) },
             )
         }
-        MxSectionFooter(stringResource(R.string.settings_custom_rules_footer))
 
         Spacer(Modifier.height(22.dp))
 
@@ -898,16 +905,30 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
         PrefSectionLabel(stringResource(R.string.settings_rule_files))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
             val updating by viewModel.ruleFilesUpdating.collectAsState()
+            val updatedAt = Settings.ruleFilesUpdatedAt
+            val lastUpdate = if (updatedAt > 0) {
+                stringResource(
+                    R.string.settings_rule_files_last_update,
+                    java.text.SimpleDateFormat(
+                        "yyyy-MM-dd HH:mm",
+                        java.util.Locale.getDefault(),
+                    ).format(java.util.Date(updatedAt)),
+                )
+            } else {
+                stringResource(R.string.settings_rule_files_never_updated)
+            }
+            val filesKind = when (Settings.coreKind) {
+                com.interstellar.proxy.core.CoreKind.MIHOMO ->
+                    stringResource(R.string.settings_rule_files_geo_mihomo, Settings.coreKind.displayName)
+                com.interstellar.proxy.core.CoreKind.XRAY ->
+                    stringResource(R.string.settings_rule_files_geo_xray, Settings.coreKind.displayName)
+                else ->
+                    stringResource(R.string.settings_rule_files_srs, Settings.coreKind.displayName)
+            }
             PrefRowShell(
                 title = stringResource(R.string.settings_rule_files_update_title),
-                desc = when (Settings.coreKind) {
-                    com.interstellar.proxy.core.CoreKind.MIHOMO ->
-                        stringResource(R.string.settings_rule_files_geo_mihomo, Settings.coreKind.displayName)
-                    com.interstellar.proxy.core.CoreKind.XRAY ->
-                        stringResource(R.string.settings_rule_files_geo_xray, Settings.coreKind.displayName)
-                    else ->
-                        stringResource(R.string.settings_rule_files_srs, Settings.coreKind.displayName)
-                },
+                help = stringResource(R.string.settings_rule_files_footer),
+                desc = filesKind + "\n" + lastUpdate,
             ) {
                 if (updating) {
                     CircularProgressIndicator(
@@ -920,22 +941,6 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 }
             }
         }
-        val updatedAt = Settings.ruleFilesUpdatedAt
-        MxSectionFooter(
-            stringResource(R.string.settings_rule_files_footer) +
-                if (updatedAt > 0) {
-                    stringResource(
-                        R.string.settings_rule_files_last_update,
-                        java.text.SimpleDateFormat(
-                            "yyyy-MM-dd HH:mm",
-                            java.util.Locale.getDefault(),
-                        ).format(java.util.Date(updatedAt)),
-                    )
-                } else {
-                    stringResource(R.string.settings_rule_files_never_updated)
-                },
-        )
-
         Spacer(Modifier.height(24.dp))
     }
 }

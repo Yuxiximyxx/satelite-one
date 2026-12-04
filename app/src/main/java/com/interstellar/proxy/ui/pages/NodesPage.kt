@@ -57,6 +57,7 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.config.ConfigBuilder
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
+import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -314,36 +315,46 @@ fun NodesPage(viewModel: AppViewModel) {
             }
         }
         if (tabs.size > 1) {
-            GroupTabRow(
-                tabs = tabs,
-                selectedTag = activeTab ?: mainGroup?.tag,
-                onSelect = { tag ->
-                    when {
-                        tag == ConfigBuilder.SMART_TAG -> {
-                            activeTab = ConfigBuilder.SMART_TAG
-                            // tapping the smart tab engages the engine (a node
-                            // pick inside exits it, mirroring the old card)
-                            viewModel.selectSmartMode()
-                        }
+            var groupsExpanded by remember { mutableStateOf(false) }
+            val selectedTag = activeTab ?: mainGroup?.tag
+            MxCollapseCard(
+                title = stringResource(R.string.nodes_groups_title),
+                summary = localizedGroupName(selectedTag.orEmpty()),
+                expanded = groupsExpanded,
+                onToggle = { groupsExpanded = !groupsExpanded },
+                modifier = Modifier.padding(bottom = 10.dp),
+            ) {
+                GroupTabRow(
+                    tabs = tabs,
+                    selectedTag = selectedTag,
+                    onSelect = { tag ->
+                        when {
+                            tag == ConfigBuilder.SMART_TAG -> {
+                                activeTab = ConfigBuilder.SMART_TAG
+                                // tapping the smart tab engages the engine (a node
+                                // pick inside exits it, mirroring the old card)
+                                viewModel.selectSmartMode()
+                            }
 
-                        else -> {
-                            activeTab = if (tag == mainGroup?.tag) null else tag
-                            // tapping a urltest group tab (自动 / airport ♻️)
-                            // that the main selector carries = switch onto it
-                            val tapped = groups.find { it.tag == tag }
-                            val main = mainGroup
-                            if (tapped != null && main != null &&
-                                tapped.type.equals("urltest", ignoreCase = true) &&
-                                main.items.any { it.tag == tag } &&
-                                main.selected != tag
-                            ) {
-                                viewModel.selectNode(main.tag, tag)
+                            else -> {
+                                activeTab = if (tag == mainGroup?.tag) null else tag
+                                // tapping a urltest group tab (自动 / airport ♻️)
+                                // that the main selector carries = switch onto it
+                                val tapped = groups.find { it.tag == tag }
+                                val main = mainGroup
+                                if (tapped != null && main != null &&
+                                    tapped.type.equals("urltest", ignoreCase = true) &&
+                                    main.items.any { it.tag == tag } &&
+                                    main.selected != tag
+                                ) {
+                                    viewModel.selectNode(main.tag, tag)
+                                }
                             }
                         }
-                    }
-                },
-                modifier = Modifier.padding(bottom = 10.dp),
-            )
+                    },
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                )
+            }
         }
 
         // 状态不设横幅:插入/移除文字行会把列表挤跑。当前自动/智能/组

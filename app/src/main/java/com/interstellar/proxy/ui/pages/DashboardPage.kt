@@ -314,14 +314,25 @@ fun DashboardPage(
                 }
             }
 
-            // 智能模式状态行: 悬于内核切换上方
+            // 智能模式状态行只保留告警与进行中/失败阶段；
+            // Healthy / Switched / Keep 会重复标题、延迟和「切换模式」芯片，不再展示。
             if (storedSelected == ConfigBuilder.SMART_TAG) {
                 val smartState by viewModel.smartState.collectAsState()
-                SmartStatusLine(
-                    state = smartState,
-                    running = running,
-                    onClick = { onOpenTab(MainTab.Nodes) },
-                )
+                val phase = smartState.phase
+                val showSmartLine = smartState.alert != null ||
+                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Patrolling ||
+                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.PatrolError ||
+                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.PingScan ||
+                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.RealTest ||
+                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Cooldown ||
+                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Failed
+                if (showSmartLine) {
+                    SmartStatusLine(
+                        state = smartState,
+                        running = running,
+                        onClick = { onOpenTab(MainTab.Nodes) },
+                    )
+                }
             }
 
             Spacer(Modifier.height(8.dp))

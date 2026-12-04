@@ -527,4 +527,15 @@
     <string name="settings_status_copy_placeholders_desc">留空则保持现有默认文案。通知默认标题为配题或节点名，正文为连接状态；开启动态通知后正文为上下行速度。快捷开关默认标签为应用名，副标题为已连接或已离线。部分系统可能忽略自定义磁贴标签。</string>
     <string name="settings_status_copy_preview">预览</string>
     <string name="settings_status_copy_reset">恢复默认</string>
+
+    <string name="subs_settings_title">订阅设置</string>
+    <string name="subs_settings_autoupdate_on">自动更新 %1$s</string>
+    <string name="subs_settings_autoupdate_off">自动更新已关闭</string>
+    <string name="subs_settings_summary_mix">Mix · 已勾选 %1$d/%2$d · %3$s</string>
+    <string name="subs_settings_summary_raw">原始配置 · %1$s</string>
+    <string name="nodes_groups_title">节点分组</string>
+
+    <string name="help_icon_cd">说明</string>
+    <string name="help_dialog_title">说明</string>
+    <string name="help_got_it">知道了</string>
 </resources>

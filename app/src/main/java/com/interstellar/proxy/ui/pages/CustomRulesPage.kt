@@ -38,7 +38,6 @@ import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxDialog
-import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
 import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
@@ -71,7 +70,10 @@ fun CustomRulesPage(viewModel: AppViewModel) {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                MxSectionLabel(stringResource(R.string.rules_title))
+                MxSectionLabel(
+                    stringResource(R.string.rules_title),
+                    help = stringResource(R.string.rules_footer),
+                )
             }
             MxButton(
                 text = stringResource(R.string.rules_add),
@@ -116,7 +118,6 @@ fun CustomRulesPage(viewModel: AppViewModel) {
             }
         }
 
-        MxSectionFooter(stringResource(R.string.rules_footer))
         Spacer(Modifier.height(16.dp))
     }
 

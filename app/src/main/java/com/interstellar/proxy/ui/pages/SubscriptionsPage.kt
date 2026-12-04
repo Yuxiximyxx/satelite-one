@@ -56,8 +56,8 @@ import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxDialog
-import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
 import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTextField
@@ -84,6 +84,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
     var deleteTarget by remember { mutableStateOf<SubscriptionRepository.Subscription?>(null) }
     var autoUpdate by remember { mutableStateOf(Settings.autoUpdateEnabled) }
     var interval by remember { mutableStateOf(Settings.autoUpdateIntervalHours) }
+    var settingsExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         PullToRefreshBox(
@@ -114,25 +115,45 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 },
             )
 
-            MxSectionLabel(stringResource(R.string.subs_config_mode_section))
-            MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            val intervalLabel = when (interval) {
+                1 -> stringResource(R.string.subs_interval_hourly)
+                12 -> stringResource(R.string.subs_interval_12h)
+                24 -> stringResource(R.string.subs_interval_daily)
+                else -> stringResource(R.string.subs_interval_6h)
+            }
+            val autoUpdateSummary = if (autoUpdate) {
+                stringResource(R.string.subs_settings_autoupdate_on, intervalLabel)
+            } else {
+                stringResource(R.string.subs_settings_autoupdate_off)
+            }
+            val settingsSummary = when {
+                useRawConfig -> stringResource(R.string.subs_settings_summary_raw, autoUpdateSummary)
+                mixEnabled -> stringResource(
+                    R.string.subs_settings_summary_mix,
+                    mixIds.size,
+                    subscriptions.size,
+                    autoUpdateSummary,
+                )
+                else -> autoUpdateSummary
+            }
+            MxCollapseCard(
+                title = stringResource(R.string.subs_settings_title),
+                summary = settingsSummary,
+                expanded = settingsExpanded,
+                onToggle = { settingsExpanded = !settingsExpanded },
+            ) {
+                MxSectionLabel(stringResource(R.string.subs_config_mode_section))
                 MxToggleRow(
                     title = stringResource(R.string.subs_use_raw_config_title),
                     subtitle = when {
                         useRawConfig -> stringResource(R.string.subs_use_raw_config_on)
                         else -> stringResource(R.string.subs_use_raw_config_off)
                     },
+                    help = stringResource(R.string.subs_use_raw_config_footer),
                     checked = useRawConfig,
                     onChange = { viewModel.setUseRawConfig(it) },
                 )
-            }
-            MxSectionFooter(
-                stringResource(R.string.subs_use_raw_config_footer),
-            )
-
-            Spacer(Modifier.height(8.dp))
-            MxSectionLabel(stringResource(R.string.subs_mix_section))
-            MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                MxSectionLabel(stringResource(R.string.subs_mix_section))
                 MxToggleRow(
                     title = stringResource(R.string.subs_mix_title),
                     subtitle = when {
@@ -140,48 +161,43 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                         mixEnabled -> stringResource(R.string.subs_mix_checked_count, mixIds.size, subscriptions.size)
                         else -> null
                     },
+                    help = stringResource(R.string.subs_mix_footer),
                     checked = mixEnabled,
                     enabled = !useRawConfig,
                     onChange = { viewModel.setMixEnabled(it) },
                 )
-            }
-            MxSectionFooter(stringResource(R.string.subs_mix_footer))
-
-            Spacer(Modifier.height(8.dp))
-            MxSectionLabel(stringResource(R.string.subs_auto_update_section))
-            MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-                Column {
-                    MxToggleRow(
-                        title = stringResource(R.string.subs_auto_update_title),
-                        checked = autoUpdate,
-                        onChange = {
-                            autoUpdate = it
-                            Settings.autoUpdateEnabled = it
-                            UpdateWorker.reschedule(context)
-                        },
-                    )
-                    if (autoUpdate) {
-                        Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                            MxSegmented(
-                                items = listOf(
-                                    stringResource(R.string.subs_interval_hourly),
-                                    stringResource(R.string.subs_interval_6h),
-                                    stringResource(R.string.subs_interval_12h),
-                                    stringResource(R.string.subs_interval_daily),
-                                ),
-                                selected = listOf(1, 6, 12, 24).indexOf(interval).coerceAtLeast(1),
-                                onSelect = { index ->
-                                    interval = listOf(1, 6, 12, 24)[index]
-                                    Settings.autoUpdateIntervalHours = interval
-                                    UpdateWorker.reschedule(context)
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
+                MxSectionLabel(stringResource(R.string.subs_auto_update_section))
+                MxToggleRow(
+                    title = stringResource(R.string.subs_auto_update_title),
+                    help = stringResource(R.string.subs_auto_update_footer),
+                    checked = autoUpdate,
+                    onChange = {
+                        autoUpdate = it
+                        Settings.autoUpdateEnabled = it
+                        UpdateWorker.reschedule(context)
+                    },
+                )
+                if (autoUpdate) {
+                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
+                        MxSegmented(
+                            items = listOf(
+                                stringResource(R.string.subs_interval_hourly),
+                                stringResource(R.string.subs_interval_6h),
+                                stringResource(R.string.subs_interval_12h),
+                                stringResource(R.string.subs_interval_daily),
+                            ),
+                            selected = listOf(1, 6, 12, 24).indexOf(interval).coerceAtLeast(1),
+                            onSelect = { index ->
+                                interval = listOf(1, 6, 12, 24)[index]
+                                Settings.autoUpdateIntervalHours = interval
+                                UpdateWorker.reschedule(context)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
-            MxSectionFooter(stringResource(R.string.subs_auto_update_footer))
+
 
             Spacer(Modifier.height(8.dp))
             MxSectionLabel(stringResource(R.string.subs_list_section))
