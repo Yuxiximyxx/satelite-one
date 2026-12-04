@@ -79,6 +79,13 @@ object SimpleRulesStore {
     }
 
     @Synchronized
+    fun replaceAll(newRules: List<SimpleRouteRule>) {
+        rules.clear()
+        rules.addAll(newRules)
+        save()
+    }
+
+    @Synchronized
     private fun save() {
         file.writeText(json.encodeToString(rules.toList()))
     }

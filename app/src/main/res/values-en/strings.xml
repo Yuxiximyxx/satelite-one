@@ -538,4 +538,23 @@
     <string name="help_icon_cd">Help</string>
     <string name="help_dialog_title">Help</string>
     <string name="help_got_it">Got it</string>
+
+    <string name="nodes_search_hint">Search name / protocol / source</string>
+    <string name="nodes_filter_bad_only">Timeout / untested only</string>
+    <string name="nodes_search_empty">No matching nodes</string>
+    <string name="import_offer_title">Import subscription</string>
+    <string name="import_offer_url_summary">A subscription link was found. Import it?</string>
+    <string name="import_offer_text_summary">Share links were found. Import as a local subscription?</string>
+    <string name="import_offer_confirm">Import</string>
+    <string name="import_offer_dismiss">Dismiss</string>
+    <string name="settings_backup_section">Backup &amp; restore</string>
+    <string name="settings_backup_export_title">Export local backup</string>
+    <string name="settings_backup_export_desc">Exports subscription URLs, split rules, DNS overrides, appearance and notification templates (no node credentials)</string>
+    <string name="settings_backup_import_title">Import local backup</string>
+    <string name="settings_backup_import_desc">Restores settings from a backup file; merges subscriptions by URL and replaces rules and DNS overrides</string>
+    <string name="settings_backup_export_ok">Backup exported</string>
+    <string name="settings_backup_import_ok">Backup imported</string>
+    <string name="settings_backup_export_failed">Export failed: %1$s</string>
+    <string name="settings_backup_import_failed">Import failed: %1$s</string>
+    <string name="settings_backup_invalid">Not a valid backup file</string>
 </resources>

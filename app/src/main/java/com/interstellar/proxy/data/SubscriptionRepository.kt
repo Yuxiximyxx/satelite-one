@@ -124,6 +124,35 @@ object SubscriptionRepository {
         regenerateActiveConfig()
     }
 
+    /**
+     * 备份导入用：只按 URL 合并名称，不写入节点凭据或原文。
+     * 新建条目后需由调用方触发 refresh 拉取节点。
+     */
+    @Synchronized
+    fun upsertUrlSubscription(name: String, url: String): Subscription {
+        val normalized = url.trim()
+        require(normalized.isNotEmpty())
+        val existing = subscriptions.find { it.url == normalized }
+        if (existing != null) {
+            val updated = existing.copy(name = name.ifBlank { existing.name })
+            if (updated != existing) {
+                val index = subscriptions.indexOfFirst { it.id == existing.id }
+                subscriptions[index] = updated
+                save()
+            }
+            return subscriptions.first { it.id == existing.id }
+        }
+        val sub = Subscription(
+            id = newSubscriptionId(),
+            name = name.ifBlank { normalized },
+            url = normalized,
+        )
+        subscriptions.add(sub)
+        if (activeSubscriptionId.isBlank()) activeSubscriptionId = sub.id
+        save()
+        return sub
+    }
+
     @Synchronized
     fun remove(id: String) {
         subscriptions.removeAll { it.id == id }

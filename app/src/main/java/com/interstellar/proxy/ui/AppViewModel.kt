@@ -1921,6 +1921,55 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+
+    /**
+     * 应用本地备份：写回设置 / 规则 / DNS，按 URL 合并订阅（不含节点凭据），
+     * 然后刷新相关 StateFlow；有 URL 的订阅会触发一次 refreshAll。
+     */
+    fun applyLocalBackup(payload: com.interstellar.proxy.data.SettingsBackup.Payload) {
+        Settings.themeMode = payload.themeMode
+        Settings.accentId = payload.accentId
+        Settings.heroStyle = payload.heroStyle
+        Settings.appLanguage = payload.appLanguage
+        Settings.dynamicNotification = payload.dynamicNotification
+        Settings.notificationTitleTemplate = payload.notificationTitleTemplate
+        Settings.notificationBodyTemplate = payload.notificationBodyTemplate
+        Settings.tileLabelTemplate = payload.tileLabelTemplate
+        Settings.tileSubtitleTemplate = payload.tileSubtitleTemplate
+        Settings.autoUpdateEnabled = payload.autoUpdateEnabled
+        Settings.autoUpdateIntervalHours = payload.autoUpdateIntervalHours.coerceIn(1, 168)
+        Settings.useRawConfigEnabled = payload.useRawConfigEnabled
+        _useRawConfig.value = payload.useRawConfigEnabled
+
+        com.interstellar.proxy.data.SimpleRulesStore.replaceAll(payload.simpleRules)
+        _simpleRules.value = com.interstellar.proxy.data.SimpleRulesStore.rules.toList()
+        com.interstellar.proxy.data.DnsOverridesStore.replaceAll(payload.dnsOverrides)
+        _dnsOverrides.value = com.interstellar.proxy.data.DnsOverridesStore.entries.toList()
+
+        val urlToId = linkedMapOf<String, String>()
+        payload.subscriptions.forEach { ref ->
+            val url = ref.url.trim()
+            if (url.isEmpty()) return@forEach
+            val sub = SubscriptionRepository.upsertUrlSubscription(ref.name, url)
+            urlToId[url] = sub.id
+        }
+        val mixIds = payload.mixSubscriptionUrls.mapNotNull { urlToId[it.trim()] }.toSet()
+        Settings.mixSubscriptionIds = mixIds
+        _mixSubscriptionIds.value = mixIds
+        // raw 与 mix 互斥：与 setUseRawConfig 一致
+        val mixOn = payload.mixEnabled && !payload.useRawConfigEnabled
+        Settings.mixEnabled = mixOn
+        _mixEnabled.value = mixOn
+
+        _subscriptions.value = SubscriptionRepository.subscriptions.toList()
+        _activeSubscriptionId.value = SubscriptionRepository.activeSubscriptionId
+        refreshSplitRuleStatus()
+        applyPoolChange()
+        if (payload.subscriptions.any { it.url.isNotBlank() }) {
+            refreshAll()
+        }
+    }
+
     private fun urlHost(url: String): String = runCatching {
         java.net.URI(url).host ?: url
     }.getOrDefault(url)
