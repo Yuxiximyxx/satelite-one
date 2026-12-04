@@ -394,6 +394,30 @@ object Settings {
             commit()
         }
 
+    /** 开机后若上次在运行则自动连接；默认关闭，不强制自启。 */
+    var startOnBoot: Boolean
+        get() = properties.getProperty("startOnBoot", "false").toBoolean()
+        set(value) {
+            properties.setProperty("startOnBoot", value.toString())
+            commit()
+        }
+
+    /** 节点页「节点分组」折叠卡是否展开；默认收起。 */
+    var nodesGroupsExpanded: Boolean
+        get() = properties.getProperty("nodesGroupsExpanded", "false").toBoolean()
+        set(value) {
+            properties.setProperty("nodesGroupsExpanded", value.toString())
+            commit()
+        }
+
+    /** 订阅页「订阅设置」折叠卡是否展开；默认收起。 */
+    var subsSettingsExpanded: Boolean
+        get() = properties.getProperty("subsSettingsExpanded", "false").toBoolean()
+        set(value) {
+            properties.setProperty("subsSettingsExpanded", value.toString())
+            commit()
+        }
+
     fun serviceClass(): Class<*> =
         when (serviceMode) {
             "proxy" -> com.interstellar.proxy.bg.ProxyService::class.java

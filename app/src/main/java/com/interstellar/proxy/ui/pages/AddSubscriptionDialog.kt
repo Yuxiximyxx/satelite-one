@@ -44,13 +44,25 @@ fun AddSubscriptionDialog(
     onCancel: () -> Unit = {},
     error: String? = null,
     show: Boolean = true,
+    initialUrl: String = "",
+    initialText: String = "",
 ) {
     val colors = LocalInterstellarColors.current
     val scheme = MiuixTheme.colorScheme
+    val seededUrl = initialUrl.trim()
+    val seededText = initialText.trim()
     var name by remember { mutableStateOf("") }
-    var url by remember { mutableStateOf("") }
-    var text by remember { mutableStateOf("") }
-    var mode by remember { mutableStateOf("url") } // url | text
+    var url by remember(seededUrl) { mutableStateOf(seededUrl) }
+    var text by remember(seededText) { mutableStateOf(seededText) }
+    var mode by remember(seededUrl, seededText) {
+        mutableStateOf(
+            when {
+                seededUrl.isNotEmpty() -> "url"
+                seededText.isNotEmpty() -> "text"
+                else -> "url"
+            },
+        )
+    } // url | text
 
     MxDialog(
         show = show,

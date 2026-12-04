@@ -319,13 +319,18 @@ fun NodesPage(viewModel: AppViewModel) {
             }
         }
         if (tabs.size > 1) {
-            var groupsExpanded by remember { mutableStateOf(false) }
+            var groupsExpanded by remember {
+                mutableStateOf(Settings.nodesGroupsExpanded)
+            }
             val selectedTag = activeTab ?: mainGroup?.tag
             MxCollapseCard(
                 title = stringResource(R.string.nodes_groups_title),
                 summary = localizedGroupName(selectedTag.orEmpty()),
                 expanded = groupsExpanded,
-                onToggle = { groupsExpanded = !groupsExpanded },
+                onToggle = {
+                    groupsExpanded = !groupsExpanded
+                    Settings.nodesGroupsExpanded = groupsExpanded
+                },
                 modifier = Modifier.padding(bottom = 10.dp),
             ) {
                 GroupTabRow(
