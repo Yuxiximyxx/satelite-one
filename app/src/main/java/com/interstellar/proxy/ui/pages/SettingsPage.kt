@@ -436,42 +436,6 @@ fun SettingsPage(
 
         Spacer(Modifier.height(22.dp))
 
-        // ---- 备份与恢复 ----
-        PrefSectionLabel(
-            stringResource(R.string.settings_backup_section),
-            help = stringResource(R.string.settings_backup_export_desc),
-        )
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
-            PrefNavRow(
-                title = stringResource(R.string.settings_backup_export_title),
-                help = stringResource(R.string.settings_backup_export_desc),
-                onClick = {
-                    val stamp = java.text.SimpleDateFormat(
-                        "yyyyMMdd-HHmm",
-                        java.util.Locale.getDefault(),
-                    ).format(java.util.Date())
-                    exportLauncher.launch("satelite-one-backup-$stamp.json")
-                },
-            )
-            PrefNavRow(
-                title = stringResource(R.string.settings_backup_import_title),
-                help = stringResource(R.string.settings_backup_import_desc),
-                onClick = {
-                    importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
-                },
-            )
-        }
-        backupMessage?.let { msg ->
-            Text(
-                msg,
-                color = colors.textSecondary,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(start = 14.dp, top = 8.dp, end = 14.dp),
-            )
-        }
-
-        Spacer(Modifier.height(22.dp))
-
         // ---- 关于 ----
         PrefSectionLabel(stringResource(R.string.settings_section_about))
         // battery-exemption state refreshes when the system dialog / settings round-trips back
@@ -524,6 +488,42 @@ fun SettingsPage(
             PrefNavRow(title = stringResource(R.string.settings_version_title), value = BuildConfig.VERSION_NAME)
             UpdateCheckRow()
             PrefNavRow(title = stringResource(R.string.settings_core_title), value = Settings.coreKind.displayName)
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // ---- 备份与恢复（置于页末，紧贴 DockScrollBottomSpacer，避免被底栏挡住）----
+        PrefSectionLabel(
+            stringResource(R.string.settings_backup_section),
+            help = stringResource(R.string.settings_backup_export_desc),
+        )
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.settings_backup_export_title),
+                help = stringResource(R.string.settings_backup_export_desc),
+                onClick = {
+                    val stamp = java.text.SimpleDateFormat(
+                        "yyyyMMdd-HHmm",
+                        java.util.Locale.getDefault(),
+                    ).format(java.util.Date())
+                    exportLauncher.launch("satelite-one-backup-$stamp.json")
+                },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_backup_import_title),
+                help = stringResource(R.string.settings_backup_import_desc),
+                onClick = {
+                    importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                },
+            )
+        }
+        backupMessage?.let { msg ->
+            Text(
+                msg,
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 14.dp, top = 8.dp, end = 14.dp),
+            )
         }
 
         DockScrollBottomSpacer()

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -46,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,7 +61,6 @@ import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
-import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
@@ -369,30 +370,56 @@ fun NodesPage(viewModel: AppViewModel) {
                 .fillMaxWidth()
                 .padding(bottom = 8.dp),
         ) {
-            MxTextField(
+            // 填充圆角搜索条：与分组卡 / 下方芯片同系，避免 MxTextField 厚描边
+            val searchShape = RoundedCornerShape(12.dp)
+            BasicTextField(
                 value = nodeQuery,
                 onValueChange = { nodeQuery = it },
-                modifier = Modifier.weight(1f),
-                placeholder = stringResource(R.string.nodes_search_hint),
+                singleLine = true,
+                textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(36.dp)
+                    .clip(searchShape)
+                    .background(colors.bgDeep)
+                    .padding(horizontal = 12.dp),
+                decorationBox = { inner ->
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (nodeQuery.isEmpty()) {
+                            Text(
+                                stringResource(R.string.nodes_search_hint),
+                                color = colors.textTertiary,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        inner()
+                    }
+                },
             )
             Spacer(Modifier.width(8.dp))
             val badSelected = onlyBadNodes
-            Text(
-                stringResource(R.string.nodes_filter_bad_only),
-                color = if (badSelected) colors.primary else colors.textSecondary,
-                fontSize = 12.sp,
-                fontWeight = if (badSelected) FontWeight.SemiBold else FontWeight.Normal,
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(if (badSelected) colors.primaryMuted else colors.bgDeep)
-                    .border(
-                        1.dp,
-                        if (badSelected) colors.primaryBorder else colors.border,
-                        RoundedCornerShape(50),
-                    )
                     .clickable { onlyBadNodes = !onlyBadNodes }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+                    .padding(horizontal = 12.dp),
+            ) {
+                Text(
+                    stringResource(R.string.nodes_filter_bad_only),
+                    color = if (badSelected) colors.primary else colors.textSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = if (badSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                )
+            }
         }
 
         Row(
