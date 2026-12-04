@@ -1,5 +1,7 @@
 package com.interstellar.proxy.ui.pages
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,12 +20,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.R
 import com.interstellar.proxy.data.DnsOverridesStore
+import com.interstellar.proxy.data.DnsPresets
 import com.interstellar.proxy.data.model.DnsOverrideEntry
 import com.interstellar.proxy.data.model.isValidIpLiteral
 import com.interstellar.proxy.ui.AppViewModel
@@ -73,6 +77,33 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
             MxSectionLabel(
                 stringResource(R.string.dns_title),
                 help = stringResource(R.string.dns_footer),
+            )
+            Text(
+                stringResource(R.string.dns_presets_title),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 12.sp,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DnsPresets.all.forEach { preset ->
+                    Text(
+                        preset.titleResHint,
+                        color = LocalInterstellarColors.current.primary,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .background(LocalInterstellarColors.current.bgDeep)
+                            .clickable { viewModel.applyDnsPreset(preset.id) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.dns_presets_hint),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 11.sp,
             )
             if (entries.isEmpty()) {
                 MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {

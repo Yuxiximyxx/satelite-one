@@ -80,6 +80,18 @@ class ServiceNotification(private val status: MutableLiveData<Status>, private v
                 addAction(
                     NotificationCompat.Action.Builder(
                         0,
+                        service.getText(R.string.notif_next_node),
+                        PendingIntent.getBroadcast(
+                            service,
+                            2,
+                            Intent(Action.SWITCH_NEXT_NODE).setPackage(service.packageName),
+                            flags,
+                        ),
+                    ).build(),
+                )
+                addAction(
+                    NotificationCompat.Action.Builder(
+                        0,
                         service.getText(R.string.stop),
                         PendingIntent.getBroadcast(
                             service,

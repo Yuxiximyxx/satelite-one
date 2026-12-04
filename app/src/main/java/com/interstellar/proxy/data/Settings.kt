@@ -418,6 +418,53 @@ object Settings {
             commit()
         }
 
+    /** 开机后自动连接之外：应用锁（系统生物识别/设备凭据），默认关。 */
+    var appLockEnabled: Boolean
+        get() = properties.getProperty("appLockEnabled", "false").toBoolean()
+        set(value) {
+            properties.setProperty("appLockEnabled", value.toString())
+            commit()
+        }
+
+    /** VPN 断连封锁（Builder.setBlocking），默认关。 */
+    var vpnBlocking: Boolean
+        get() = properties.getProperty("vpnBlocking", "false").toBoolean()
+        set(value) {
+            properties.setProperty("vpnBlocking", value.toString())
+            commit()
+        }
+
+    /** 连接成功后做连通性检测，默认开。 */
+    var connectivityCheckOnConnect: Boolean
+        get() = properties.getProperty("connectivityCheckOnConnect", "true").toBoolean()
+        set(value) {
+            properties.setProperty("connectivityCheckOnConnect", value.toString())
+            commit()
+        }
+
+    /** WebDAV 服务器根 URL（含路径），本地保存。 */
+    var webdavUrl: String
+        get() = properties.getProperty("webdavUrl", "")
+        set(value) {
+            properties.setProperty("webdavUrl", value.trim())
+            commit()
+        }
+
+    var webdavUser: String
+        get() = properties.getProperty("webdavUser", "")
+        set(value) {
+            properties.setProperty("webdavUser", value)
+            commit()
+        }
+
+    /** WebDAV 密码仅存本机 settings.properties，不入备份、不打日志。 */
+    var webdavPassword: String
+        get() = properties.getProperty("webdavPassword", "")
+        set(value) {
+            properties.setProperty("webdavPassword", value)
+            commit()
+        }
+
     fun serviceClass(): Class<*> =
         when (serviceMode) {
             "proxy" -> com.interstellar.proxy.bg.ProxyService::class.java

@@ -14,6 +14,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -90,6 +91,7 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.ConnectionsViewModel
 import com.interstellar.proxy.ui.LogsViewModel
+import com.interstellar.proxy.ui.AppLock
 import com.interstellar.proxy.ui.pages.ConnectionsPage
 import com.interstellar.proxy.ui.pages.DashboardPage
 import com.interstellar.proxy.ui.pages.LogsPage
@@ -111,7 +113,7 @@ import com.interstellar.proxy.ui.theme.InterstellarTheme
 import com.interstellar.proxy.ui.theme.MiuixThemeLayer
 import com.interstellar.proxy.ui.components.miuix.MxAppScaffold
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private var pendingStart: (() -> Unit)? = null
     /** Deep Link 原文；Compose 侧消费后清空。 */
@@ -119,6 +121,22 @@ class MainActivity : ComponentActivity() {
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(newBase.wrapAppLocale())
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (com.interstellar.proxy.data.Settings.appLockEnabled && !AppLock.unlockedThisSession) {
+            AppLock.authenticate(
+                this,
+                onSuccess = { },
+                onFail = { moveTaskToBack(true) },
+            )
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLock.lockOnBackground()
     }
 
     private val vpnPermissionLauncher =

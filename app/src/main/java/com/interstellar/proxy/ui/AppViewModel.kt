@@ -776,16 +776,45 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _connectedAt.value = System.currentTimeMillis()
         _probe.value = ProbeState.Idle
         Settings.tileActive = true
+        runCatching {
+            com.interstellar.proxy.bg.ProxyStatusWidgetProvider.requestUpdate(getApplication())
+        }
         if (!autoTested) {
             autoTested = true
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching { CommandTarget.standaloneClient().urlTest(ConfigBuilder.AUTO_TAG) }
             }
-            // once the url-test settles, refresh the exit-IP card
+            // 连接成功后连通性检测（出口探测）；失败只提示，不自动切节点
             viewModelScope.launch {
-                delay(6_000)
-                if (_status.value == Status.Started && _probe.value == ProbeState.Idle) {
-                    probeNetwork()
+                delay(2_500)
+                if (_status.value != Status.Started) return@launch
+                if (!Settings.connectivityCheckOnConnect) {
+                    delay(3_500)
+                    if (_status.value == Status.Started && _probe.value == ProbeState.Idle) {
+                        probeNetwork()
+                    }
+                    return@launch
+                }
+                if (_probe.value == ProbeState.Running) return@launch
+                _probe.value = ProbeState.Running
+                val result = runCatching {
+                    com.interstellar.proxy.data.net.NetProbe.probe()
+                }
+                if (_status.value != Status.Started) return@launch
+                result.onSuccess { probe ->
+                    _probe.value = ProbeState.Done(probe)
+                    val ip = probe.ip?.takeIf { it.isNotBlank() }
+                    _message.value = if (ip != null) {
+                        str(com.interstellar.proxy.R.string.conn_check_ok, ip)
+                    } else {
+                        str(com.interstellar.proxy.R.string.conn_check_ok_no_ip)
+                    }
+                }.onFailure { e ->
+                    _probe.value = ProbeState.Failed(e.message ?: str(com.interstellar.proxy.R.string.vm_probe_failed))
+                    _message.value = str(
+                        com.interstellar.proxy.R.string.conn_check_failed,
+                        e.message ?: "",
+                    )
                 }
             }
         }
@@ -800,6 +829,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         _connectedAt.value = 0L
         Settings.tileActive = false
+        runCatching {
+            com.interstellar.proxy.bg.ProxyStatusWidgetProvider.requestUpdate(getApplication())
+        }
     }
 
     private fun armStartingWatchdog(timeoutMs: Long) {
@@ -1926,6 +1958,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
      * 应用本地备份：写回设置 / 规则 / DNS，按 URL 合并订阅（不含节点凭据），
      * 然后刷新相关 StateFlow；有 URL 的订阅会触发一次 refreshAll。
      */
+    fun applyDnsPreset(presetId: String) {
+        val preset = com.interstellar.proxy.data.DnsPresets.all.find { it.id == presetId } ?: return
+        com.interstellar.proxy.data.DnsPresets.apply(preset)
+        _dnsOverrides.value = com.interstellar.proxy.data.DnsOverridesStore.entries.toList()
+        refreshProxyConfig()
+    }
+
     fun applyLocalBackup(payload: com.interstellar.proxy.data.SettingsBackup.Payload) {
         Settings.themeMode = payload.themeMode
         Settings.accentId = payload.accentId
