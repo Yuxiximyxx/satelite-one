@@ -39,6 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.BuildConfig
+import com.interstellar.proxy.ui.AppViewModel
+import com.interstellar.proxy.data.UpdateWorker
+import com.interstellar.proxy.data.SettingsBackup
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.widget.Toast
 import com.interstellar.proxy.R
 import com.interstellar.proxy.data.CustomRulesStore
 import com.interstellar.proxy.data.DnsOverridesStore
@@ -105,7 +112,52 @@ fun SettingsPage(
 ) {
     val colors = LocalInterstellarColors.current
     val context = androidx.compose.ui.platform.LocalContext.current
+    val appViewModel: AppViewModel = viewModel()
     var themeMode by remember { mutableStateOf(Settings.themeMode) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val body = SettingsBackup.encode(SettingsBackup.export())
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(body.toByteArray(Charsets.UTF_8))
+            } ?: error("openOutputStream")
+            backupMessage = context.getString(R.string.settings_backup_export_ok)
+        }.onFailure {
+            backupMessage = context.getString(
+                R.string.settings_backup_export_failed,
+                it.message ?: "",
+            )
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val text = context.contentResolver.openInputStream(uri)?.use { inp ->
+                inp.readBytes().toString(Charsets.UTF_8)
+            } ?: error("openInputStream")
+            val payload = SettingsBackup.decode(text)
+            appViewModel.applyLocalBackup(payload)
+            Accents.select(payload.accentId)
+            themeMode = payload.themeMode
+            onThemeChanged?.invoke()
+            onLanguageChanged?.invoke()
+            UpdateWorker.reschedule(context)
+            backupMessage = context.getString(R.string.settings_backup_import_ok)
+        }.onFailure {
+            val msg = if (it is IllegalArgumentException) {
+                context.getString(R.string.settings_backup_invalid)
+            } else {
+                context.getString(R.string.settings_backup_import_failed, it.message ?: "")
+            }
+            backupMessage = msg
+        }
+    }
 
     fun normalizedTheme(): String = when (themeMode) {
         "aerospace" -> "dark"
@@ -380,6 +432,42 @@ fun SettingsPage(
                     },
                 )
             }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // ---- 备份与恢复 ----
+        PrefSectionLabel(
+            stringResource(R.string.settings_backup_section),
+            help = stringResource(R.string.settings_backup_export_desc),
+        )
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.settings_backup_export_title),
+                help = stringResource(R.string.settings_backup_export_desc),
+                onClick = {
+                    val stamp = java.text.SimpleDateFormat(
+                        "yyyyMMdd-HHmm",
+                        java.util.Locale.getDefault(),
+                    ).format(java.util.Date())
+                    exportLauncher.launch("satelite-one-backup-$stamp.json")
+                },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_backup_import_title),
+                help = stringResource(R.string.settings_backup_import_desc),
+                onClick = {
+                    importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                },
+            )
+        }
+        backupMessage?.let { msg ->
+            Text(
+                msg,
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(start = 14.dp, top = 8.dp, end = 14.dp),
+            )
         }
 
         Spacer(Modifier.height(22.dp))

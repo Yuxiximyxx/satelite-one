@@ -59,6 +59,7 @@ import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
+import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
@@ -109,6 +110,8 @@ fun NodesPage(viewModel: AppViewModel) {
     val gridView by viewModel.nodesGridView.collectAsState()
     val smartState by viewModel.smartState.collectAsState()
     var sortMode by rememberSaveable { mutableStateOf(0) } // 0 延迟 1 名称
+    var nodeQuery by rememberSaveable { mutableStateOf("") }
+    var onlyBadNodes by rememberSaveable { mutableStateOf(false) }
     var detailItem by remember { mutableStateOf<NodeEntry?>(null) }
     // group tabs: live groups from the core (mihomo raw configs carry their
     // own proxy-groups; rewritten configs carry ours). null = main tab.
@@ -364,6 +367,38 @@ fun NodesPage(viewModel: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(bottom = 8.dp),
+        ) {
+            MxTextField(
+                value = nodeQuery,
+                onValueChange = { nodeQuery = it },
+                modifier = Modifier.weight(1f),
+                placeholder = stringResource(R.string.nodes_search_hint),
+            )
+            Spacer(Modifier.width(8.dp))
+            val badSelected = onlyBadNodes
+            Text(
+                stringResource(R.string.nodes_filter_bad_only),
+                color = if (badSelected) colors.primary else colors.textSecondary,
+                fontSize = 12.sp,
+                fontWeight = if (badSelected) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (badSelected) colors.primaryMuted else colors.bgDeep)
+                    .border(
+                        1.dp,
+                        if (badSelected) colors.primaryBorder else colors.border,
+                        RoundedCornerShape(50),
+                    )
+                    .clickable { onlyBadNodes = !onlyBadNodes }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
                 .padding(bottom = 2.dp),
         ) {
             MxSegmented(
@@ -514,17 +549,36 @@ fun NodesPage(viewModel: AppViewModel) {
             )
         }
 
-        val sorted = remember(nodeItems, sortMode, delays) {
+        val filteredNodes = remember(nodeItems, nodeQuery, onlyBadNodes, delays) {
+            val q = nodeQuery.trim()
+            nodeItems.filter { item ->
+                val d = delays[item.tag]?.takeIf { it > 0 } ?: item.delay
+                val isBad = d <= 0 || d >= 65000
+                if (onlyBadNodes && !isBad) return@filter false
+                if (q.isEmpty()) return@filter true
+                val hay = buildString {
+                    append(item.label)
+                    append(' ')
+                    append(item.tag)
+                    append(' ')
+                    append(item.type)
+                    item.source?.let { append(' '); append(it) }
+                    item.node?.type?.wire?.let { append(' '); append(it) }
+                }
+                hay.contains(q, ignoreCase = true)
+            }
+        }
+        val sorted = remember(filteredNodes, sortMode, delays) {
             when (sortMode) {
-                1 -> nodeItems.sortedBy { it.tag.lowercase() }
-                else -> nodeItems.sortedBy { item ->
+                1 -> filteredNodes.sortedBy { it.tag.lowercase() }
+                else -> filteredNodes.sortedBy { item ->
                     val d = delays[item.tag]?.takeIf { it > 0 } ?: item.delay
                     if (d > 0) d else Int.MAX_VALUE
                 }
             }
         }
-        // 组引用卡片置顶,后跟按序节点
-        val displayed = groupItems + sorted
+        // 组引用卡片置顶,后跟按序节点；搜索时隐藏组引用以免干扰
+        val displayed = if (nodeQuery.isBlank() && !onlyBadNodes) groupItems + sorted else sorted
         val nodeCtx = androidx.compose.ui.platform.LocalContext.current
         val onNodeTap: (NodeEntry) -> Unit = { item ->
             when {
@@ -563,7 +617,16 @@ fun NodesPage(viewModel: AppViewModel) {
             }
         }
 
-        if (gridView) {
+        if (displayed.isEmpty() && (nodeQuery.isNotBlank() || onlyBadNodes)) {
+            Text(
+                stringResource(R.string.nodes_search_empty),
+                color = colors.textTertiary,
+                fontSize = 13.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 24.dp),
+            )
+        } else if (gridView) {
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)

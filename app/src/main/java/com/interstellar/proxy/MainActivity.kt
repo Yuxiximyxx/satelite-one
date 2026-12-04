@@ -1,6 +1,15 @@
 package com.interstellar.proxy
 
 import android.Manifest
+import com.interstellar.proxy.ui.components.miuix.MxDialog
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.data.ImportOffer
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +33,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -72,6 +83,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
+import com.interstellar.proxy.InterstellarApplication
 import com.interstellar.proxy.R
 import com.interstellar.proxy.ktx.wrapAppLocale
 import com.interstellar.proxy.data.Settings
@@ -102,6 +114,8 @@ import com.interstellar.proxy.ui.components.miuix.MxAppScaffold
 class MainActivity : ComponentActivity() {
 
     private var pendingStart: (() -> Unit)? = null
+    /** Deep Link 原文；Compose 侧消费后清空。 */
+    private val pendingDeepLink = mutableStateOf<String?>(null)
 
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(newBase.wrapAppLocale())
@@ -142,6 +156,9 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 35) {
             window.isStatusBarContrastEnforced = false
         }
+        if (pendingDeepLink.value == null) {
+            pendingDeepLink.value = deepLinkRawFrom(intent)
+        }
         setContent {
             var themeVersion by remember { mutableIntStateOf(0) }
             setThemeChangedListener { themeVersion++ }
@@ -166,6 +183,8 @@ class MainActivity : ComponentActivity() {
                             AppRoot(
                                 nav = nav,
                                 onNavChange = { nav = it },
+                                deepLinkRaw = pendingDeepLink.value,
+                                onDeepLinkConsumed = { pendingDeepLink.value = null },
                                 requestVpnThenStart = { onReady ->
                                     val prepare = VpnService.prepare(this)
                                     android.util.Log.d("InterstellarUI", "vpn prepare=" + (prepare != null))
@@ -185,6 +204,12 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingDeepLink.value = deepLinkRawFrom(intent)
+    }
+
     private fun requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -202,6 +227,9 @@ private fun clipFingerprint(text: String): String =
         .joinToString("") { "%02x".format(it) }
         .take(16)
 
+private fun deepLinkRawFrom(intent: Intent?): String? =
+    intent?.dataString?.trim()?.takeIf { it.isNotEmpty() }
+
 /** navigation state: bottom-dock tab + optional pushed sub-page stack. */
 data class NavState(
     val tab: com.interstellar.proxy.ui.pages.MainTab = com.interstellar.proxy.ui.pages.MainTab.Home,
@@ -212,6 +240,8 @@ data class NavState(
 fun AppRoot(
     nav: NavState,
     onNavChange: (NavState) -> Unit,
+    deepLinkRaw: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
     requestVpnThenStart: (onReady: () -> Unit) -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
@@ -232,6 +262,48 @@ fun AppRoot(
 
     fun push(page: SettingsSubPage) = onNavChange(nav.copy(pages = nav.pages + page))
     fun pop() = onNavChange(nav.copy(pages = nav.pages.dropLast(1)))
+
+    val context = LocalContext.current
+    var importCandidate by remember { mutableStateOf<ImportOffer.Candidate?>(null) }
+
+    fun considerImport(raw: String, fromClipboard: Boolean) {
+        val candidate = ImportOffer.detect(raw) ?: return
+        if (fromClipboard) {
+            val fp = clipFingerprint(raw)
+            if (fp == Settings.lastImportPromptClip) return
+            Settings.lastImportPromptClip = fp
+        }
+        importCandidate = candidate
+    }
+
+    LaunchedEffect(deepLinkRaw) {
+        val raw = deepLinkRaw
+        if (!raw.isNullOrBlank()) {
+            considerImport(raw, fromClipboard = false)
+            onDeepLinkConsumed()
+        }
+    }
+
+    val activity = androidx.compose.ui.platform.LocalView.current.context as? ComponentActivity
+    DisposableEffect(activity) {
+        val owner = activity ?: return@DisposableEffect onDispose { }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val clip = runCatching {
+                    InterstellarApplication.clipboard.primaryClip
+                        ?.takeIf { it.itemCount > 0 }
+                        ?.getItemAt(0)
+                        ?.coerceToText(context)
+                        ?.toString()
+                }.getOrNull()
+                if (!clip.isNullOrBlank()) {
+                    considerImport(clip, fromClipboard = true)
+                }
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
 
     MxAppScaffold {
     // 最外层铺满页面底色到物理底边，底栏下不垫实色带（规格 §2.1 / 红线 5）
@@ -388,6 +460,44 @@ fun AppRoot(
                         } // CompositionLocalProvider dock inset
                     }
                 }
+
+    val pendingImport = importCandidate
+    MxDialog(
+        show = pendingImport != null,
+        onDismissRequest = { importCandidate = null },
+        title = stringResource(R.string.import_offer_title),
+        summary = when (pendingImport) {
+            is ImportOffer.Candidate.Url -> stringResource(R.string.import_offer_url_summary)
+            is ImportOffer.Candidate.Text -> stringResource(R.string.import_offer_text_summary)
+            null -> null
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MxButton(
+                text = stringResource(R.string.import_offer_dismiss),
+                onClick = { importCandidate = null },
+            )
+            Spacer(Modifier.width(10.dp))
+            MxButton(
+                text = stringResource(R.string.import_offer_confirm),
+                style = MxButtonStyle.Primary,
+                onClick = {
+                    when (val c = importCandidate) {
+                        is ImportOffer.Candidate.Url -> appViewModel.addSubscriptionFromUrl("", c.url)
+                        is ImportOffer.Candidate.Text -> appViewModel.addSubscriptionFromText("", c.text)
+                        null -> Unit
+                    }
+                    importCandidate = null
+                    // 导入后跳到订阅页，方便看到结果
+                    onNavChange(nav.copy(tab = com.interstellar.proxy.ui.pages.MainTab.Subscriptions, pages = emptyList()))
+                },
+            )
+        }
+    }
     }
     }
 }

@@ -55,6 +55,13 @@ object DnsOverridesStore {
         save()
     }
 
+    @Synchronized
+    fun replaceAll(newEntries: List<DnsOverrideEntry>) {
+        entries.clear()
+        entries.addAll(newEntries)
+        save()
+    }
+
     private fun load(): MutableList<DnsOverrideEntry> = runCatching {
         if (file.exists()) {
             json.decodeFromString<List<DnsOverrideEntry>>(file.readText()).toMutableList()
