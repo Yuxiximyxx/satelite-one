@@ -114,6 +114,7 @@ fun NodesPage(viewModel: AppViewModel) {
     var nodeQuery by rememberSaveable { mutableStateOf("") }
     var onlyBadNodes by rememberSaveable { mutableStateOf(false) }
     var detailItem by remember { mutableStateOf<NodeEntry?>(null) }
+    var pendingSelect by remember { mutableStateOf<NodeEntry?>(null) }
     // group tabs: live groups from the core (mihomo raw configs carry their
     // own proxy-groups; rewritten configs carry ours). null = main tab.
     var activeTab by rememberSaveable { mutableStateOf<String?>(null) }
@@ -612,14 +613,9 @@ fun NodesPage(viewModel: AppViewModel) {
         // 组引用卡片置顶,后跟按序节点；搜索时隐藏组引用以免干扰
         val displayed = if (nodeQuery.isBlank() && !onlyBadNodes) groupItems + sorted else sorted
         val nodeCtx = androidx.compose.ui.platform.LocalContext.current
-        val onNodeTap: (NodeEntry) -> Unit = { item ->
+        val selectNodeEntry: (NodeEntry) -> Unit = { item ->
             when {
                 item.tag == ConfigBuilder.SMART_TAG -> viewModel.selectSmartMode()
-
-                // group reference card (group tabs only): select it within the
-                // group's own selector (nested pick). A urltest group can't
-                // hold a selection — jump to the tapped group's tab instead
-                // of a dead tap
                 isGroupItem(item) -> if (isMainTab || tabSelectable) {
                     viewModel.selectNode(currentTab?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
                 } else if (groups.any { it.tag == item.tag }) {
@@ -627,13 +623,6 @@ fun NodesPage(viewModel: AppViewModel) {
                 } else {
                     Unit
                 }
-
-                // a node tap on a group tab ALWAYS switches traffic and lands
-                // on manual: generated configs carry every node in the main
-                // selector, so the pick goes straight there (a urltest group
-                // can't hold one); raw configs whose group holds nodes the
-                // main lacks pin the node inside the group and route main
-                // through it
                 !isMainTab -> {
                     val tab = currentTab
                     if (tab != null && tabSelectable &&
@@ -644,8 +633,20 @@ fun NodesPage(viewModel: AppViewModel) {
                         viewModel.selectNode(mainGroup?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
                     }
                 }
-
                 else -> viewModel.selectNode(currentTab?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
+            }
+        }
+        // 点节点：普通节点打开只读详情；分组/智能仍直接选用。长按普通节点也可快速选用。
+        val onNodeTap: (NodeEntry) -> Unit = { item ->
+            if (item.tag == ConfigBuilder.SMART_TAG || isGroupItem(item)) {
+                selectNodeEntry(item)
+            } else {
+                detailItem = item
+            }
+        }
+        val onNodeLongPress: (NodeEntry) -> Unit = { item ->
+            if (!isGroupItem(item) && item.tag != ConfigBuilder.SMART_TAG) {
+                selectNodeEntry(item)
             }
         }
 
@@ -683,7 +684,7 @@ fun NodesPage(viewModel: AppViewModel) {
                             selected = item.tag == selectedTag,
                             pending = item.tag in pendingTags,
                             onClick = { onNodeTap(item) },
-                            onLongPress = { if (!isGroupItem(item)) detailItem = item },
+                            onLongPress = { onNodeLongPress(item) },
                         )
                     }
                 }
@@ -707,16 +708,23 @@ fun NodesPage(viewModel: AppViewModel) {
                             selected = item.tag == selectedTag,
                             pending = item.tag in pendingTags,
                             onClick = { onNodeTap(item) },
-                            onLongPress = { if (!isGroupItem(item)) detailItem = item },
+                            onLongPress = { onNodeLongPress(item) },
                         )
                     }
                 }
             }
         }
-    }
 
-    detailItem?.let { item ->
-        NodeDetailSheet(item = item, onDismiss = { detailItem = null })
+        detailItem?.let { item ->
+            NodeDetailSheet(
+                item = item,
+                onDismiss = { detailItem = null },
+                onSelect = {
+                    selectNodeEntry(item)
+                    detailItem = null
+                },
+            )
+        }
     }
 }
 
@@ -904,8 +912,13 @@ private fun NodeGridCell(
 }
 
 @Composable
-private fun NodeDetailSheet(item: NodeEntry, onDismiss: () -> Unit) {
+private fun NodeDetailSheet(
+    item: NodeEntry,
+    onDismiss: () -> Unit,
+    onSelect: () -> Unit,
+) {
     val colors = LocalInterstellarColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     MxBottomSheet(
         show = true,
         onDismissRequest = onDismiss,
@@ -1028,6 +1041,52 @@ private fun NodeDetailSheet(item: NodeEntry, onDismiss: () -> Unit) {
                     DetailRow("—", stringResource(R.string.nodes_detail_no_credentials))
                 }
             }
+
+            Spacer(Modifier.height(14.dp))
+            val share = item.node?.let { com.interstellar.proxy.data.subscription.NodeShareLink.encode(it) }
+            if (share != null) {
+                Text(
+                    stringResource(R.string.nodes_copy_share_link),
+                    color = colors.accent,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.primaryMuted)
+                        .clickable {
+                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("share", share))
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.nodes_share_copied),
+                                android.widget.Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+            } else if (item.node != null) {
+                Text(
+                    stringResource(R.string.nodes_share_unavailable),
+                    color = colors.textTertiary,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.nodes_select_this),
+                color = colors.primary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.bgDeep)
+                    .clickable(onClick = onSelect)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
         }
     }
 }

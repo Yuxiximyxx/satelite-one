@@ -77,6 +77,8 @@ class VPNService :
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
+        // 断连封锁：内核未就绪时阻断流量（默认关）
+        builder.setBlocking(Settings.vpnBlocking)
 
         if (Settings.allowBypass) {
             builder.allowBypass()
@@ -224,6 +226,7 @@ class VPNService :
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
         }
+        builder.setBlocking(Settings.vpnBlocking)
         if (spec.allowBypass) {
             builder.allowBypass()
         }

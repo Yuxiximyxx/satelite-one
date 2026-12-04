@@ -30,6 +30,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +53,7 @@ import com.interstellar.proxy.R
 import com.interstellar.proxy.data.CustomRulesStore
 import com.interstellar.proxy.data.DnsOverridesStore
 import com.interstellar.proxy.data.Settings
+import com.interstellar.proxy.data.WebDavClient
 import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.data.net.AppUpdateChecker
 import com.interstellar.proxy.ui.components.miuix.MxCard
@@ -116,6 +120,8 @@ fun SettingsPage(
     val appViewModel: AppViewModel = viewModel()
     var themeMode by remember { mutableStateOf(Settings.themeMode) }
     var backupMessage by remember { mutableStateOf<String?>(null) }
+    val backupScope = rememberCoroutineScope()
+    var showWebdav by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -515,6 +521,46 @@ fun SettingsPage(
                     Settings.startOnBoot = it
                 },
             )
+            var appLock by remember { mutableStateOf(Settings.appLockEnabled) }
+            PrefToggleRow(
+                title = stringResource(R.string.settings_app_lock_title),
+                help = stringResource(R.string.settings_app_lock_desc),
+                checked = appLock,
+                onChange = {
+                    appLock = it
+                    Settings.appLockEnabled = it
+                    if (!it) com.interstellar.proxy.ui.AppLock.unlockedThisSession = true
+                },
+            )
+            var vpnBlocking by remember { mutableStateOf(Settings.vpnBlocking) }
+            PrefToggleRow(
+                title = stringResource(R.string.settings_vpn_blocking_title),
+                help = stringResource(R.string.settings_vpn_blocking_desc),
+                checked = vpnBlocking,
+                onChange = {
+                    vpnBlocking = it
+                    Settings.vpnBlocking = it
+                },
+            )
+            var connCheck by remember { mutableStateOf(Settings.connectivityCheckOnConnect) }
+            PrefToggleRow(
+                title = stringResource(R.string.settings_conn_check_title),
+                help = stringResource(R.string.settings_conn_check_desc),
+                checked = connCheck,
+                onChange = {
+                    connCheck = it
+                    Settings.connectivityCheckOnConnect = it
+                },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_always_on_vpn_title),
+                help = stringResource(R.string.settings_always_on_vpn_desc),
+                onClick = {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_VPN_SETTINGS))
+                    }
+                },
+            )
             PrefNavRow(
                 title = stringResource(R.string.settings_battery_title),
                 desc = if (batteryIgnored) {
@@ -575,6 +621,140 @@ fun SettingsPage(
                     importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
                 },
             )
+            PrefNavRow(
+                title = stringResource(R.string.settings_webdav_title),
+                help = stringResource(R.string.settings_webdav_desc),
+                value = if (Settings.webdavUrl.isBlank()) {
+                    stringResource(R.string.settings_not_set)
+                } else {
+                    Settings.webdavUrl
+                },
+                onClick = { showWebdav = true },
+            )
+        }
+        if (showWebdav) {
+            var url by remember { mutableStateOf(Settings.webdavUrl) }
+            var user by remember { mutableStateOf(Settings.webdavUser) }
+            var pass by remember { mutableStateOf(Settings.webdavPassword) }
+            var busy by remember { mutableStateOf(false) }
+            MxDialog(
+                show = true,
+                onDismissRequest = { if (!busy) showWebdav = false },
+                title = stringResource(R.string.settings_webdav_title),
+            ) {
+                MxTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = stringResource(R.string.settings_webdav_url),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                MxTextField(
+                    value = user,
+                    onValueChange = { user = it },
+                    label = stringResource(R.string.settings_webdav_user),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                MxTextField(
+                    value = pass,
+                    onValueChange = { pass = it },
+                    label = stringResource(R.string.settings_webdav_password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Text(
+                        stringResource(R.string.settings_webdav_save),
+                        color = colors.accent,
+                        modifier = Modifier
+                            .clickable {
+                                Settings.webdavUrl = url.trim()
+                                Settings.webdavUser = user
+                                Settings.webdavPassword = pass
+                                showWebdav = false
+                            }
+                            .padding(8.dp),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_webdav_upload),
+                        color = if (busy) colors.textTertiary else colors.primary,
+                        modifier = Modifier
+                            .clickable(enabled = !busy) {
+                                Settings.webdavUrl = url.trim()
+                                Settings.webdavUser = user
+                                Settings.webdavPassword = pass
+                                busy = true
+                                backupScope.launch {
+                                    val msg = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val body = SettingsBackup.encode(SettingsBackup.export())
+                                            WebDavClient.upload(
+                                                Settings.webdavUrl,
+                                                Settings.webdavUser,
+                                                Settings.webdavPassword,
+                                                "satelite-one-backup.json",
+                                                body,
+                                            )
+                                            context.getString(R.string.settings_webdav_upload_ok)
+                                        }.getOrElse {
+                                            context.getString(
+                                                R.string.settings_webdav_failed,
+                                                it.message ?: "",
+                                            )
+                                        }
+                                    }
+                                    backupMessage = msg
+                                    busy = false
+                                    showWebdav = false
+                                }
+                            }
+                            .padding(8.dp),
+                    )
+                    Text(
+                        stringResource(R.string.settings_webdav_download),
+                        color = if (busy) colors.textTertiary else colors.primary,
+                        modifier = Modifier
+                            .clickable(enabled = !busy) {
+                                Settings.webdavUrl = url.trim()
+                                Settings.webdavUser = user
+                                Settings.webdavPassword = pass
+                                busy = true
+                                backupScope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val raw = WebDavClient.download(
+                                                Settings.webdavUrl,
+                                                Settings.webdavUser,
+                                                Settings.webdavPassword,
+                                                "satelite-one-backup.json",
+                                            )
+                                            SettingsBackup.decode(raw)
+                                        }
+                                    }
+                                    result.onSuccess { payload ->
+                                        appViewModel.applyLocalBackup(payload)
+                                        backupMessage = context.getString(R.string.settings_webdav_download_ok)
+                                    }.onFailure {
+                                        backupMessage = context.getString(
+                                            R.string.settings_webdav_failed,
+                                            it.message ?: "",
+                                        )
+                                    }
+                                    busy = false
+                                    showWebdav = false
+                                }
+                            }
+                            .padding(8.dp),
+                    )
+                }
+            }
         }
         backupMessage?.let { msg ->
             Text(
