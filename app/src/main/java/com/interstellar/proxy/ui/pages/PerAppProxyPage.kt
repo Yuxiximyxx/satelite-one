@@ -42,6 +42,8 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.ui.AppEntry
 import com.interstellar.proxy.ui.PerAppProxyViewModel
 import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxHelpIcon
+import com.interstellar.proxy.ui.components.miuix.MxTitleWithHelp
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
@@ -96,16 +98,13 @@ fun PerAppProxyPage(onBack: () -> Unit) {
         MxCard(modifier = Modifier.fillMaxWidth()) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.perapp_enable), color = scheme.onBackground, fontSize = 14.sp)
-                        Text(
-                            if (mode == Settings.PER_APP_PROXY_INCLUDE) {
-                                stringResource(R.string.perapp_mode_include_desc)
-                            } else {
-                                stringResource(R.string.perapp_mode_exclude_desc)
-                            },
-                            color = scheme.onSurfaceVariantSummary,
-                            fontSize = 12.sp,
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        MxTitleWithHelp(
+                            title = stringResource(R.string.perapp_enable),
+                            help = stringResource(R.string.perapp_mode_include_desc) + "\n\n" +
+                                stringResource(R.string.perapp_mode_exclude_desc),
+                            color = scheme.onBackground,
+                            fontSize = 14.sp,
                         )
                     }
                     MxSwitch(
@@ -196,13 +195,11 @@ fun PerAppProxyPage(onBack: () -> Unit) {
             })
             MxButton(text = stringResource(R.string.perapp_select_visible), onClick = { vm.selectAllVisible(visible) })
             MxButton(text = stringResource(R.string.perapp_clear), onClick = { vm.clearSelection() })
+            MxHelpIcon(
+                text = stringResource(R.string.perapp_auto_select_hint),
+                title = stringResource(R.string.perapp_auto_select),
+            )
         }
-        Text(
-            stringResource(R.string.perapp_auto_select_hint),
-            color = scheme.onSurfaceVariantSummary,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-        )
         Spacer(Modifier.height(8.dp))
 
         when {

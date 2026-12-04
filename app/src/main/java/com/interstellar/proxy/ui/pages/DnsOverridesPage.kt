@@ -32,7 +32,6 @@ import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxListItem
-import com.interstellar.proxy.ui.components.miuix.MxSectionFooter
 import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
@@ -71,7 +70,10 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            MxSectionLabel(stringResource(R.string.dns_title))
+            MxSectionLabel(
+                stringResource(R.string.dns_title),
+                help = stringResource(R.string.dns_footer),
+            )
             if (entries.isEmpty()) {
                 MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                     Text(
@@ -92,9 +94,6 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
                     }
                 }
             }
-            MxSectionFooter(
-                stringResource(R.string.dns_footer),
-            )
             Spacer(Modifier.height(20.dp))
         }
     }
