@@ -566,7 +566,7 @@
     <string name="rules_try_match_hint">Enter a domain to try-match (enabled rules order, suffix/contains)</string>
     <string name="rules_try_match_hit">Hit: %1$s → %2$s</string>
     <string name="rules_try_match_miss">No enabled rule matched (preview only; may differ from the core)</string>
-    <string name="rules_try_match_note">Try-match previews domain suffix/keyword against this page's rule order; it is not a guarantee of real routing on all cores.</string>
+    <string name="rules_try_match_note">Try-match previews domain suffix/keyword against this page rule order; it is not a guarantee of real routing on all cores.</string>
     <string name="subs_scan_qr">Scan QR</string>
     <string name="subs_scan_qr_cd">Scan a QR code to import a subscription</string>
     <string name="subs_scan_failed">Nothing usable was recognized</string>
