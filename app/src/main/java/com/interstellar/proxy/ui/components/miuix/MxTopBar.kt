@@ -1,5 +1,7 @@
 package com.interstellar.proxy.ui.components.miuix
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -18,9 +22,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 对应旧 [com.interstellar.proxy.ui.components.PageHeader] 的签名。
- * 仍作为页面内容区大标题使用（不是 Scaffold 的 topBar），
- * 颜色与字号改走 miuix 色板与风格。
+ * 页面内容区大标题（不是 Scaffold topBar）。
+ * 规范 §6.6：不衬实色顶栏带、不做整条玻璃；下层内容可滚过时靠宿主
+ * [TopBarProgressiveScrim] 做渐进模糊 + 表面色 tint。
  */
 @Composable
 fun MxTopBar(
@@ -70,4 +74,30 @@ fun MxTopBar(
         }
         trailing?.invoke()
     }
+}
+
+/**
+ * 顶栏渐进遮罩（§6.6）：自上而下由强到弱叠表面色 tint。
+ * 真 Haze 模糊由 [TopBarHazeScrim] 在能接入 hazeSource 的宿主使用；
+ * 本遮罩保证无 haze 时仍有一致的渐变衔接，且不是玻璃层。
+ */
+@Composable
+fun TopBarProgressiveScrim(
+    modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = 120.dp,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val surface = scheme.surface
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .background(
+                Brush.verticalGradient(
+                    0f to surface.copy(alpha = 0.92f),
+                    0.55f to surface.copy(alpha = 0.45f),
+                    1f to Color.Transparent,
+                ),
+            ),
+    )
 }

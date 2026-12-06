@@ -1,8 +1,13 @@
 package com.interstellar.proxy.ui.components.glass
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -12,12 +17,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -30,19 +44,17 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 页面层 [LayerBackdrop]，由 MainActivity 写入，供**录制层之外**的兄弟悬浮层采样
- * （底栏 [com.interstellar.proxy.ui.components.dock.FloatingGlassBar]）。
+ * 页面层 [LayerBackdrop]，由 MainActivity 写入，供**录制层之外**的兄弟悬浮层采样（底栏）。
  *
- * 重要：首页状态卡 / 顶栏钮落在 HorizontalPager → layerBackdrop **录制子树内**。
- * 若在子树内对同一 LayerBackdrop 再 [com.kyant.backdrop.drawBackdrop]，会形成自引用采样，
- * 在 MagicOS（Honor Magic7 Pro）上启动即原生闪退（0.5.15 / 12c5259 实测）。
- * 因此本文件的内容区「玻璃」只做离地实色/半透明表达，**禁止** drawBackdrop。
+ * 首页状态卡 / 顶栏钮在 HorizontalPager → layerBackdrop 录制子树内，禁止对同一缓冲
+ * drawBackdrop（0.5.15 MagicOS 自引用闪退）。此处走规范 §6.2 **非采样玻璃质感**。
  */
 val LocalLayerBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
- * 内容区悬浮表面：阴影 + 描边 + 半透明实色离地（规范 §10.2 实色路径）。
- * 真 Kyant 液态只留给录制层外的底栏；不在此采样 [LocalLayerBackdrop]。
+ * 非采样玻璃质感（§6.2）：磨砂填充 + 高光描边 + 与实色拉开反差。
+ * 有折射的真 Kyant 液态只留给录制层外的底栏；本表面计入玻璃层上限，但不冒充液态。
+ * 按压缩放 0.88（spring ζ≈0.55 / k500 量级）。
  */
 @Composable
 fun LiquidGlassSurface(
@@ -53,26 +65,65 @@ fun LiquidGlassSurface(
 ) {
     val scheme = MiuixTheme.colorScheme
     val dark = scheme.surfaceContainer.luminance() < 0.5f
-    // 贴近 LIQUID 叠纱观感的半透明表层，但不走 backdrop（避免自引用崩溃）
-    val fill = if (dark) {
-        Color(0xFF121212).copy(alpha = 0.72f)
+    // 磨砂填充：略透、与页面底色拉开
+    val frost = if (dark) {
+        Color(0xFF2A2A2C).copy(alpha = 0.78f)
     } else {
-        Color(0xFFFAFAFA).copy(alpha = 0.88f)
+        Color(0xFFF2F2F7).copy(alpha = 0.82f)
     }
-    val shadowColor = if (dark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
-    val rim = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f)
+    val shadowColor = if (dark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.14f)
+    val highlightTop = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.92f)
+    val highlightBottom = if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.08f)
+
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.88f else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.55f,
+            stiffness = 500f,
+            visibilityThreshold = Spring.DefaultDisplacementThreshold,
+        ),
+        label = "frostPress",
+    )
 
     val surfaceMod = Modifier
+        .scale(scale)
         .shadow(
-            elevation = 8.dp,
+            elevation = 10.dp,
             shape = shape,
             clip = false,
             ambientColor = shadowColor,
             spotColor = shadowColor,
         )
         .clip(shape)
-        .background(fill, shape)
-        .border(1.dp, rim, shape)
+        .background(frost, shape)
+        // 高光描边：上亮下弱，拉开反差
+        .drawBehind {
+            val stroke = 1.5.dp.toPx()
+            val brush = Brush.verticalGradient(
+                0f to highlightTop,
+                0.45f to highlightTop.copy(alpha = 0f),
+                0.55f to highlightBottom.copy(alpha = 0f),
+                1f to highlightBottom,
+            )
+            val radius = when (shape) {
+                is RoundedCornerShape -> size.minDimension / 2f // 圆钮近似；卡片由 clip 约束
+                else -> 16.dp.toPx()
+            }
+            drawRoundRect(
+                brush = brush,
+                topLeft = Offset(stroke / 2f, stroke / 2f),
+                size = Size(size.width - stroke, size.height - stroke),
+                cornerRadius = CornerRadius(radius, radius),
+                style = Stroke(width = stroke),
+            )
+        }
+        .border(
+            width = 0.5.dp,
+            color = if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.65f),
+            shape = shape,
+        )
 
     Box(
         modifier = modifier
@@ -80,7 +131,11 @@ fun LiquidGlassSurface(
             .then(
                 if (onClick != null) {
                     Modifier
-                        .clickable(onClick = onClick)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        )
                         .semantics { role = Role.Button }
                 } else {
                     Modifier
@@ -90,10 +145,7 @@ fun LiquidGlassSurface(
     )
 }
 
-/**
- * 顶栏悬浮圆钮（规范 §9.2 / §10.4）：触控 ≥48dp，图标 ≥24dp。
- * 不采样页面 LayerBackdrop（见文件头崩溃说明）。
- */
+/** 顶栏悬浮圆钮（§6 / §7）：触控 48、图标 24；非采样磨砂。 */
 @Composable
 fun LiquidGlassIconButton(
     icon: ImageVector,
@@ -121,18 +173,16 @@ fun LiquidGlassIconButton(
     }
 }
 
-/**
- * 首页状态大卡外壳：通栏由调用方控制；卡内边距 16dp。
- * 不采样页面 LayerBackdrop（见文件头崩溃说明）。
- */
+/** 首页状态大卡 / 关于页头部玻璃面板：非采样磨砂，卡内 16dp。 */
 @Composable
 fun LiquidGlassStatusCard(
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(16.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
     LiquidGlassSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = shape,
     ) {
         Box(Modifier.padding(16.dp), content = content)
     }

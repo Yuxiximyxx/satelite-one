@@ -113,17 +113,21 @@ val DOCK_BOTTOM_GAP = 16.dp
 /** 栏上方额外呼吸，保证滚到底不被遮。 */
 val DOCK_ABOVE_BREATH = 28.dp
 
+/** 大屏栏宽绝对上限（规范 §3：另设 380dp）。 */
+val DOCK_MAX_WIDTH = 380.dp
+
 /**
- * 按栏数取目标总宽（规范 §4）。5 栏用屏宽 − 32；小屏一律封顶 屏宽 − 32。
- * 单栏宽由总宽均分，不再用固定 72dp 槽。
+ * 按栏数取目标总宽（规范 §3）。封顶 min(屏宽 − 32, 380)；5 栏用屏宽 − 32 再与 380 取小。
+ * 栏内边距 6 / 药丸高 56（栏高 68 − 内边距×2）/ 图标 22 / 标签 11sp 已在组件内写死。
  */
 fun dockTargetWidth(tabCount: Int, screenWidth: Dp): Dp {
-    val cap = (screenWidth - 32.dp).coerceAtLeast(0.dp)
+    val sideCap = (screenWidth - 32.dp).coerceAtLeast(0.dp)
+    val cap = minOf(sideCap, DOCK_MAX_WIDTH)
     val ideal = when (tabCount) {
         2 -> 224.dp
         3 -> 288.dp
         4 -> 320.dp
-        else -> cap // 5 栏及以上：屏宽 − 32
+        else -> sideCap // 5 栏：屏宽 − 32，再被 380 封顶
     }
     return minOf(ideal, cap)
 }

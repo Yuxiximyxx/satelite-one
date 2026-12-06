@@ -361,6 +361,16 @@
     <string name="settings_section_diagnostics">Diagnostics</string>
     <string name="settings_logs_desc">Live core log stream</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_section_system">System</string>
+    <string name="about_version_line">Version %1$s (%2$d)</string>
+    <string name="about_version_card">Version</string>
+    <string name="about_intro_title">About</string>
+    <string name="about_intro_body">Interstellar — a clean, reliable proxy client built with MIUIX.</string>
+    <string name="about_project_title">Project</string>
+    <string name="about_project_repo">Repository</string>
+    <string name="about_footer_tagline">Interstellar · clean &amp; reliable</string>
+    <string name="about_copyright">Copyright © 2026 Yuxiximyxx</string>
+    <string name="about_core_env">Active core %1$s</string>
     <string name="settings_battery_title">Battery optimization exemption</string>
     <string name="settings_battery_desc_ignored">Already whitelisted; vendor power savers can be lifted via App info → Battery → Unrestricted</string>
     <string name="settings_battery_desc_request">Tap to allow background run in the system dialog</string>

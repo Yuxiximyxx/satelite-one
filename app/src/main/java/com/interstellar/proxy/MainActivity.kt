@@ -4,6 +4,7 @@ import android.Manifest
 import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxDialogActions
 import com.interstellar.proxy.data.ImportOffer
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Lifecycle
@@ -105,6 +106,7 @@ import com.interstellar.proxy.ui.components.dock.FloatingGlassBar
 import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 import com.interstellar.proxy.ui.components.dock.subPageScrollBottomInset
 import com.interstellar.proxy.ui.components.glass.LocalLayerBackdrop
+import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -500,19 +502,16 @@ fun AppRoot(
             null -> null
         },
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        MxDialogActions {
             MxButton(
                 text = stringResource(R.string.import_offer_dismiss),
                 onClick = { importCandidate = null },
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.width(10.dp))
             MxButton(
                 text = stringResource(R.string.import_offer_confirm),
                 style = MxButtonStyle.Primary,
+                modifier = Modifier.weight(1f),
                 onClick = {
                     when (val c = importCandidate) {
                         is ImportOffer.Candidate.Url -> appViewModel.addSubscriptionFromUrl("", c.url)
@@ -520,7 +519,6 @@ fun AppRoot(
                         null -> Unit
                     }
                     importCandidate = null
-                    // 导入后跳到订阅页，方便看到结果
                     onNavChange(nav.copy(tab = com.interstellar.proxy.ui.pages.MainTab.Subscriptions, pages = emptyList()))
                 },
             )
@@ -544,26 +542,25 @@ private fun SubPageContainer(
     Column(
         modifier = Modifier.fillMaxSize(),
     ) {
+        // 顶栏返回：48dp 圆钮，首钮距边 16dp（§7.3）；非采样磨砂玻璃
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-                .heightIn(min = 46.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .heightIn(min = 48.dp),
         ) {
-            top.yukonga.miuix.kmp.basic.IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.main_back),
-                    tint = scheme.primary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            LiquidGlassIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.main_back),
+                onClick = onBack,
+            )
+            Spacer(Modifier.width(12.dp))
             Text(
                 title,
                 color = scheme.onBackground,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
         }

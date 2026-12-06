@@ -3,6 +3,7 @@ package com.interstellar.proxy.ui.pages
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -38,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,9 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.WebDavClient
 import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.data.net.AppUpdateChecker
+import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxHelpIcon
@@ -65,6 +70,7 @@ import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
+import com.interstellar.proxy.ui.components.miuix.TopBarProgressiveScrim
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
@@ -173,6 +179,9 @@ fun SettingsPage(
         else -> themeMode
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
+    // §6.6：顶栏区渐进表面色 tint（非玻璃层）；与页面底色衔接，无横向分界实色带
+    TopBarProgressiveScrim(Modifier.align(Alignment.TopCenter), height = 112.dp)
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -492,11 +501,8 @@ fun SettingsPage(
 
         Spacer(Modifier.height(16.dp))
 
-        // ---- 关于 ----
-        PrefSectionLabel(stringResource(R.string.settings_section_about))
-        // battery-exemption state refreshes when the system dialog / settings round-trips back
-        // NB: LocalContext may be the locale wrapper — the real activity comes
-        // from the view (whose context is always the hosting activity)
+        // ---- 系统（原误放在「关于」里的运行项）----
+        PrefSectionLabel(stringResource(R.string.settings_section_system))
         val activity = androidx.compose.ui.platform.LocalView.current.context
         var batteryIgnored by remember {
             mutableStateOf(isIgnoringBatteryOptimizations(context))
@@ -574,8 +580,6 @@ fun SettingsPage(
                     runCatching {
                         val packageUri = android.net.Uri.parse("package:" + context.packageName)
                         context.startActivity(
-                            // already whitelisted → the request intent is a no-op on
-                            // most ROMs, so route to the app details page instead
                             if (batteryIgnored) {
                                 android.content.Intent(
                                     android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -591,9 +595,61 @@ fun SettingsPage(
                     }
                 },
             )
-            PrefNavRow(title = stringResource(R.string.settings_version_title), value = BuildConfig.VERSION_NAME)
-            UpdateCheckRow()
-            PrefNavRow(title = stringResource(R.string.settings_core_title), value = Settings.coreKind.displayName)
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // ---- 关于（规范 §8）----
+        PrefSectionLabel(stringResource(R.string.settings_section_about))
+        AboutHeaderBlock()
+        Spacer(Modifier.height(12.dp))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.about_version_card),
+                desc = stringResource(R.string.about_core_env, Settings.coreKind.displayName),
+                value = BuildConfig.VERSION_NAME,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.about_intro_title),
+                desc = stringResource(R.string.about_intro_body),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.about_project_repo),
+                desc = AppUpdateChecker.REPO_URL,
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(AppUpdateChecker.REPO_URL),
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        ) {
+            Text(
+                stringResource(R.string.about_footer_tagline),
+                color = LocalInterstellarColors.current.textTertiary,
+                fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.about_copyright),
+                color = LocalInterstellarColors.current.textTertiary,
+                fontSize = 11.sp,
+            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -768,6 +824,7 @@ fun SettingsPage(
 
         DockScrollBottomSpacer()
     }
+    } // Box + progressive scrim
 }
 
 /** Uppercase wide-tracked section label, reference style. */
@@ -793,14 +850,52 @@ private fun PrefSectionLabel(text: String, help: String? = null) {
 }
 
 /**
- * 检查更新 row: checks the GitHub release tag on demand; a newer tag turns
- * the row + trailing capsule into a jump to the releases page.
+ * 关于页头部（规范 §8）：非采样磨砂玻璃托图标，应用名 30sp，版本行，检查更新 200×48。
+ * 检查更新只直连自有仓库 Releases，有新版 / 已最新 / 失败均明确反馈。
  */
 @Composable
-private fun UpdateCheckRow() {
+private fun AboutHeaderBlock() {
+    val colors = LocalInterstellarColors.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        LiquidGlassStatusCard(
+            modifier = Modifier.size(92.dp),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Image(
+                    painter = painterResource(R.mipmap.ic_launcher),
+                    contentDescription = stringResource(R.string.app_name),
+                    modifier = Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)),
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            stringResource(R.string.app_name),
+            color = colors.text,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(R.string.about_version_line, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+            color = colors.textTertiary,
+            fontSize = 13.sp,
+        )
+        Spacer(Modifier.height(16.dp))
+        CheckUpdatePrimaryButton()
+    }
+}
+
+/** 页面主按钮：宽 200、高 48 写死（§7.3 / §8）。 */
+@Composable
+private fun CheckUpdatePrimaryButton() {
     val colors = LocalInterstellarColors.current
     val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<AppUpdateChecker.Result?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -821,7 +916,8 @@ private fun UpdateCheckRow() {
         if (checking) return
         checking = true
         error = null
-        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        result = null
+        scope.launch(Dispatchers.IO) {
             result = runCatching { AppUpdateChecker.check() }.getOrElse {
                 error = it.message ?: networkErrorText
                 null
@@ -830,42 +926,40 @@ private fun UpdateCheckRow() {
         }
     }
 
-    PrefRowShell(
-        title = stringResource(R.string.settings_check_update_title),
-        help = stringResource(R.string.settings_check_update_desc),
-        desc = when (val r = result) {
+    val label = when {
+        checking -> stringResource(R.string.settings_check_update_btn)
+        result is AppUpdateChecker.Result.UpdateAvailable ->
+            stringResource(R.string.settings_check_update_go)
+        else -> stringResource(R.string.settings_check_update_title)
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        MxButton(
+            text = label,
+            onClick = {
+                when (result) {
+                    is AppUpdateChecker.Result.UpdateAvailable -> openReleases()
+                    else -> startCheck()
+                }
+            },
+            style = MxButtonStyle.Primary,
+            modifier = Modifier.width(200.dp),
+            enabled = !checking,
+            minWidth = 200.dp,
+        )
+        val feedback = when (val r = result) {
             is AppUpdateChecker.Result.UpdateAvailable ->
                 stringResource(R.string.settings_check_update_available, r.latestTag)
-
             is AppUpdateChecker.Result.UpToDate ->
                 stringResource(R.string.settings_check_update_uptodate, r.currentTag)
-
-            null -> if (error != null) {
-                stringResource(R.string.settings_check_update_failed, error ?: "")
-            } else {
-                null
-            }
-        },
-        onClick = if (result is AppUpdateChecker.Result.UpdateAvailable) {
-            { openReleases() }
-        } else {
-            null
-        },
-    ) {
-        when {
-            checking -> CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.dp,
-                color = colors.primary,
-            )
-
-            result is AppUpdateChecker.Result.UpdateAvailable -> CapsuleAction(
-                text = stringResource(R.string.settings_check_update_go),
-                accent = colors.primary,
-                onClick = { openReleases() },
-            )
-
-            else -> CapsuleAction(text = stringResource(R.string.settings_check_update_btn), accent = colors.text, onClick = { startCheck() })
+            null -> error?.let { stringResource(R.string.settings_check_update_failed, it) }
+        }
+        if (!feedback.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(feedback, color = colors.textTertiary, fontSize = 12.sp)
+        }
+        if (checking) {
+            Spacer(Modifier.height(8.dp))
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.primary)
         }
     }
 }
@@ -879,8 +973,9 @@ private fun CapsuleAction(text: String, accent: androidx.compose.ui.graphics.Col
             .clip(RoundedCornerShape(50))
             .background(accent.copy(alpha = 0.13f))
             .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .heightIn(min = 40.dp)
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 7.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
             text,
