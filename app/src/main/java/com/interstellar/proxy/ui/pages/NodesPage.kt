@@ -669,8 +669,8 @@ fun NodesPage(viewModel: AppViewModel) {
                 val columns = ((maxWidth / 148.dp).toInt() + 1).coerceIn(1, 3)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -692,7 +692,7 @@ fun NodesPage(viewModel: AppViewModel) {
             }
         } else {
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
                 modifier = Modifier
                     .weight(1f)

@@ -85,9 +85,15 @@ import kotlin.math.sign
 /** 各页滚动留白：有悬浮底栏时由宿主写入，子页为 0。只是滚动余量，不是实色底带。 */
 val LocalDockBottomInset = compositionLocalOf { 0.dp }
 
-/** 栏高 + 底间隙 + 16.dp + 导航条 inset（规格 §2.2）。 */
+/**
+ * 有底栏页内容底部留白（规范 §3 / §4）：
+ * 导航 inset + 栏高 68 + 距底 16 + 栏上呼吸 28 = 导航 inset + 112dp。
+ */
 fun dockScrollBottomInset(navBottom: Dp): Dp =
-    DOCK_HEIGHT + DOCK_BOTTOM_GAP + 16.dp + navBottom
+    navBottom + DOCK_HEIGHT + DOCK_BOTTOM_GAP + DOCK_ABOVE_BREATH
+
+/** 无底栏子页：导航 inset + 24dp。 */
+fun subPageScrollBottomInset(navBottom: Dp): Dp = navBottom + 24.dp
 
 /** 滚动区底部留白，消费宿主写入的 [LocalDockBottomInset]（无底栏的子页为 0）。 */
 @Composable
@@ -95,20 +101,32 @@ fun DockScrollBottomSpacer() {
     Spacer(Modifier.height(LocalDockBottomInset.current))
 }
 
-/** 悬浮 Dock 每栏槽宽。 */
-val DOCK_SLOT_WIDTH = 72.dp
-
 /** 悬浮 Dock 内边距：槽行与胶囊边缘之间。 */
 val DOCK_INNER_PADDING = 6.dp
 
-/** 悬浮 Dock 高度。 */
+/** 悬浮 Dock 高度（2–5 栏相同）。 */
 val DOCK_HEIGHT = 68.dp
 
-/** 悬浮 Dock 宽度绝对上限。 */
-val DOCK_MAX_WIDTH = 380.dp
+/** Dock 底边与系统导航区之间的间隙（规范 §4：16dp）。 */
+val DOCK_BOTTOM_GAP = 16.dp
 
-/** Dock 底边与系统导航区之间的间隙。 */
-val DOCK_BOTTOM_GAP = 10.dp
+/** 栏上方额外呼吸，保证滚到底不被遮。 */
+val DOCK_ABOVE_BREATH = 28.dp
+
+/**
+ * 按栏数取目标总宽（规范 §4）。5 栏用屏宽 − 32；小屏一律封顶 屏宽 − 32。
+ * 单栏宽由总宽均分，不再用固定 72dp 槽。
+ */
+fun dockTargetWidth(tabCount: Int, screenWidth: Dp): Dp {
+    val cap = (screenWidth - 32.dp).coerceAtLeast(0.dp)
+    val ideal = when (tabCount) {
+        2 -> 224.dp
+        3 -> 288.dp
+        4 -> 320.dp
+        else -> cap // 5 栏及以上：屏宽 − 32
+    }
+    return minOf(ideal, cap)
+}
 
 /** 栏位数据。 */
 data class FloatingDockTab(
@@ -208,11 +226,7 @@ fun FloatingGlassBar(
     val idleContent = if (darkBar) Color(0xFFF2F2F7) else Color(0xFF3A3A3C)
     val accent = scheme.primary
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
-    val dockWidth = minOf(
-        DOCK_SLOT_WIDTH * tabs.size + DOCK_INNER_PADDING * 2,
-        (screenWidth - 32.dp).coerceAtLeast(0.dp),
-        DOCK_MAX_WIDTH,
-    )
+    val dockWidth = dockTargetWidth(tabs.size, screenWidth)
     val slotWidth = (dockWidth - DOCK_INNER_PADDING * 2) / tabs.size
     val density = LocalDensity.current
     val slotWidthPx = with(density) { slotWidth.toPx() }

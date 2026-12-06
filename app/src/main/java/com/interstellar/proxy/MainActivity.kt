@@ -103,6 +103,8 @@ import com.interstellar.proxy.ui.pages.setThemeChangedListener
 import com.interstellar.proxy.ui.components.dock.FloatingDockTab
 import com.interstellar.proxy.ui.components.dock.FloatingGlassBar
 import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import com.interstellar.proxy.ui.components.dock.subPageScrollBottomInset
+import com.interstellar.proxy.ui.components.glass.LocalLayerBackdrop
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -356,7 +358,12 @@ fun AppRoot(
                 ) { pages ->
                     val current = pages.lastOrNull()
                     if (current != null) {
-                        CompositionLocalProvider(LocalDockBottomInset provides 0.dp) {
+                        val subNavBottom = WindowInsets.navigationBars
+                            .asPaddingValues()
+                            .calculateBottomPadding()
+                        CompositionLocalProvider(
+                            LocalDockBottomInset provides subPageScrollBottomInset(subNavBottom),
+                        ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -412,7 +419,10 @@ fun AppRoot(
                             .calculateBottomPadding()
                         val bottomInset = dockScrollBottomInset(navBottomPadding)
                         val backdrop = rememberLayerBackdrop()
-                        CompositionLocalProvider(LocalDockBottomInset provides bottomInset) {
+                        CompositionLocalProvider(
+                            LocalDockBottomInset provides bottomInset,
+                            LocalLayerBackdrop provides backdrop,
+                        ) {
                         Box(modifier = Modifier.fillMaxSize()) {
                             // 录制层：先铺页面底色再画内容；底栏是兄弟节点，绝不放进录制子树
                             Box(
@@ -529,12 +539,10 @@ private fun SubPageContainer(
 ) {
     val scheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     androidx.activity.compose.BackHandler { onBack() }
+    // 底部留白由内容侧 LocalDockBottomInset（子页 = 导航 inset + 24）承担，
+    // 这里不再叠 safeDrawing.Bottom，避免双重垫高；也不加实色底带。
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
-            ),
+        modifier = Modifier.fillMaxSize(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

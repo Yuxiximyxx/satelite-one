@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -182,7 +183,7 @@ fun SettingsPage(
 
         // ---- 外观 ----
         PrefSectionLabel(stringResource(R.string.settings_section_appearance))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             var heroStyle by remember { mutableStateOf(Settings.heroStyle) }
             PrefSegRow(
                 title = stringResource(R.string.settings_theme_title),
@@ -246,11 +247,11 @@ fun SettingsPage(
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 分流（本页是分流配置的唯一入口）----
         PrefSectionLabel(stringResource(R.string.settings_section_split))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             var splitMaster by remember { mutableStateOf(Settings.splitRulesEnabled) }
             val hasEnabledRules = CustomRulesStore.rules.any { it.enabled }
             val splitActive = hasEnabledRules && splitMaster &&
@@ -305,11 +306,11 @@ fun SettingsPage(
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 诊断 ----
         PrefSectionLabel(stringResource(R.string.settings_section_diagnostics))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_connections),
                 help = stringResource(R.string.conn_empty),
@@ -323,7 +324,7 @@ fun SettingsPage(
         }
 
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 通知与快捷开关 ----
         PrefSectionLabel(
@@ -331,7 +332,7 @@ fun SettingsPage(
             help = stringResource(R.string.settings_status_copy_placeholders) + "\n\n" +
                 stringResource(R.string.settings_status_copy_placeholders_desc),
         )
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             var dynamicNotification by remember { mutableStateOf(Settings.dynamicNotification) }
             var titleTpl by remember { mutableStateOf(Settings.notificationTitleTemplate) }
             var bodyTpl by remember { mutableStateOf(Settings.notificationBodyTemplate) }
@@ -489,7 +490,7 @@ fun SettingsPage(
             }
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 关于 ----
         PrefSectionLabel(stringResource(R.string.settings_section_about))
@@ -510,7 +511,7 @@ fun SettingsPage(
             lifecycleOwner?.lifecycle?.addObserver(observer)
             onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
         }
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             var startOnBoot by remember { mutableStateOf(Settings.startOnBoot) }
             PrefToggleRow(
                 title = stringResource(R.string.settings_start_on_boot_title),
@@ -595,14 +596,14 @@ fun SettingsPage(
             PrefNavRow(title = stringResource(R.string.settings_core_title), value = Settings.coreKind.displayName)
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 备份与恢复（置于页末，紧贴 DockScrollBottomSpacer，避免被底栏挡住）----
         PrefSectionLabel(
             stringResource(R.string.settings_backup_section),
             help = stringResource(R.string.settings_backup_export_desc),
         )
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_backup_export_title),
                 help = stringResource(R.string.settings_backup_export_desc),
@@ -775,7 +776,7 @@ private fun PrefSectionLabel(text: String, help: String? = null) {
     val colors = LocalInterstellarColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 12.dp, end = 4.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 0.dp, bottom = 8.dp),
     ) {
         Text(
             text,
@@ -903,8 +904,9 @@ private fun PrefRowShell(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             MxTitleWithHelp(
@@ -1112,7 +1114,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
 
         // ---- 路由模式 ----
         PrefSectionLabel(stringResource(R.string.settings_routing_mode))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             val modes = listOf(
                 "rule" to stringResource(R.string.settings_mode_rule),
                 "global" to stringResource(R.string.settings_mode_global),
@@ -1128,14 +1130,14 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 规则细则 ----
         PrefSectionLabel(
             stringResource(R.string.settings_rule_details),
             help = stringResource(R.string.settings_whitelist_mode_footer),
         )
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             var bypassLan by remember { mutableStateOf(Settings.bypassLanEnabled) }
             var bypassCn by remember { mutableStateOf(Settings.bypassCnEnabled) }
             var overseasProxy by remember { mutableStateOf(Settings.overseasProxyEnabled) }
@@ -1207,11 +1209,11 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 },
             )
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 规则入口 ----
         PrefSectionLabel(stringResource(R.string.settings_subpage_rules))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             val ruleOn = com.interstellar.proxy.data.SimpleRulesStore.rules.count { it.enabled }
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_rules),
@@ -1226,11 +1228,11 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             )
         }
 
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(16.dp))
 
         // ---- 规则文件 ----
         PrefSectionLabel(stringResource(R.string.settings_rule_files))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             val updating by viewModel.ruleFilesUpdating.collectAsState()
             val updatedAt = Settings.ruleFilesUpdatedAt
             val lastUpdate = if (updatedAt > 0) {
