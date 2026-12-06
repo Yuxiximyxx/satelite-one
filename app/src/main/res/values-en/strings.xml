@@ -161,6 +161,8 @@
     <string name="dash_delay_ms">%1$d ms</string>
     <string name="dash_connecting">Building tunnel…</string>
     <string name="dash_disconnecting">Disconnecting…</string>
+    <string name="dash_status_connected">Connected</string>
+    <string name="dash_status_disconnected">Disconnected</string>
     <string name="dash_tap_to_connect">Tap the icon to connect</string>
     <string name="dash_route_global">Global</string>
     <string name="dash_route_direct">Direct</string>

@@ -64,7 +64,7 @@ fun interstellarColors(dark: Boolean, accentId: String?): InterstellarColors {
     }
     return if (dark) {
         InterstellarColors(
-            bg = Color(0xFF0D1220),
+            bg = Color(0xFF000000),
             bgDeep = Color(0xFF1A2136),
             text = Color(0xFFF0F3FA),
             textSecondary = Color(0xFFC3C9D9),
@@ -96,7 +96,7 @@ fun interstellarColors(dark: Boolean, accentId: String?): InterstellarColors {
         )
     } else {
         InterstellarColors(
-            bg = Color(0xFFEEF0F4),
+            bg = Color(0xFFF7F7F7),
             bgDeep = Color(0xFFDFE3EC),
             text = Color(0xFF171B26),
             textSecondary = Color(0xFF3D4454),

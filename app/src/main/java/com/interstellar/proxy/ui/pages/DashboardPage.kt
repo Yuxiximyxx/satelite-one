@@ -65,10 +65,10 @@ import com.interstellar.proxy.ui.ConnectionsViewModel
 import com.interstellar.proxy.ui.ProbeState
 import com.interstellar.proxy.ui.components.FaceMark
 import com.interstellar.proxy.ui.components.OrbitHero
-import com.interstellar.proxy.ui.components.StatusPill
 import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
+import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedCountryName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
@@ -144,7 +144,7 @@ fun DashboardPage(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 22.dp, bottom = 4.dp),
+                    .padding(top = 8.dp, bottom = 4.dp),
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -161,10 +161,11 @@ fun DashboardPage(
                         letterSpacing = 1.sp,
                     )
                 }
-                GlassIconButton(
+                LiquidGlassIconButton(
                     icon = Icons.AutoMirrored.Outlined.TrendingUp,
                     contentDescription = stringResource(R.string.dash_monitor),
-                ) { onOpenSubPage(SettingsSubPage.Connections) }
+                    onClick = { onOpenSubPage(SettingsSubPage.Connections) },
+                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -182,27 +183,36 @@ fun DashboardPage(
                 },
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-            // ── Kicker：状态胶囊居中（运行时长在下方核心卡片里，不在此重复）
-            StatusPill(
+            // ── 首页状态大卡（规范 §9.2）：悬浮液态玻璃，上标题下说明，16dp 通栏、与下方 12dp
+            LiquidGlassStatusCard(
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+            // 上标题：连接状态
+            Text(
                 text = when (status) {
-                    Status.Started -> "RUN"
-                    Status.Starting -> "CONNECTING"
-                    Status.Stopping -> "STOPPING"
-                    Status.Stopped -> "OFF"
+                    Status.Started -> stringResource(R.string.dash_status_connected)
+                    Status.Starting -> stringResource(R.string.dash_connecting)
+                    Status.Stopping -> stringResource(R.string.dash_disconnecting)
+                    Status.Stopped -> stringResource(R.string.dash_status_disconnected)
                 },
                 color = when (status) {
                     Status.Started -> colors.primary
                     Status.Starting, Status.Stopping -> colors.warning
-                    Status.Stopped -> colors.textTertiary
+                    Status.Stopped -> colors.text
                 },
-                active = running || status == Status.Starting,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
 
-            // ── 节点名（大字，自动缩放）：连接中显示实时出口，未连接显示下次将使用的节点
+            // 下说明：节点名
             val connected = status == Status.Started || status == Status.Starting
             val context = androidx.compose.ui.platform.LocalContext.current
             val resolvedNode = nodeRowValue(groups, delays, mainGroup, storedSelected)
@@ -334,8 +344,10 @@ fun DashboardPage(
                     )
                 }
             }
+            } // Column inside glass card
+            } // LiquidGlassStatusCard
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(12.dp))
 
             val coreOrder = listOf(
                 com.interstellar.proxy.core.CoreKind.SINGBOX,
@@ -376,7 +388,7 @@ fun DashboardPage(
             val total = Libbox.formatBytes(speed.uplinkTotal + speed.downlinkTotal)
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 InstrumentCard(
@@ -440,7 +452,7 @@ fun DashboardPage(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
                             "↓ $down/s",
@@ -465,7 +477,7 @@ fun DashboardPage(
             Spacer(Modifier.height(10.dp))
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 InstrumentCard(
@@ -611,24 +623,6 @@ fun DashboardPage(
     }
 }
 
-/** 顶栏图标按钮。 */
-@Composable
-private fun GlassIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    onClick: () -> Unit,
-) {
-    val scheme = MiuixTheme.colorScheme
-    IconButton(onClick = onClick) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = scheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(19.dp),
-        )
-    }
-}
-
 @Composable
 private fun InstrumentCaption(text: String) {
     val colors = LocalInterstellarColors.current
@@ -642,7 +636,7 @@ private fun InstrumentCaption(text: String) {
     )
 }
 
-/** 遥测卡：玻璃卡 + 左上小标签，所有卡统一尺寸。 */
+/** 遥测卡：实色 MxCard（规范 §9.3），左上小标签，所有卡统一尺寸。 */
 @Composable
 private fun InstrumentCard(
     caption: String,
