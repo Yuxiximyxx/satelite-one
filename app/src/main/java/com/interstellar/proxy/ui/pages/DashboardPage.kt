@@ -68,6 +68,7 @@ import com.interstellar.proxy.ui.components.OrbitHero
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
 import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
+import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -171,7 +172,7 @@ fun DashboardPage(
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(72.dp))
+            Spacer(Modifier.height(chromeContentTopClearance()))
 
             // ── Hero：状态驱动的主视觉，点击连接/断开
             val heroStyle = Settings.heroStyle

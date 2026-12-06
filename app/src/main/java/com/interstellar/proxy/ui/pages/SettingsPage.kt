@@ -71,6 +71,7 @@ import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
+import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
@@ -90,7 +91,7 @@ fun setLanguageChangedListener(listener: () -> Unit) {
     onLanguageChanged = listener
 }
 
-enum class SettingsSubPage { Settings, PerApp, Connections, Logs, Rules, Dns, Proxy }
+enum class SettingsSubPage { Settings, About, PerApp, Connections, Logs, Rules, Dns, Proxy }
 
 /** Bottom-dock root tabs (satelite's navbar, phone layout). */
 enum class MainTab { Home, Nodes, Subscriptions, Settings }
@@ -99,6 +100,7 @@ enum class MainTab { Home, Nodes, Subscriptions, Settings }
 @Composable
 fun settingsSubPageTitle(page: SettingsSubPage): String = when (page) {
     SettingsSubPage.Settings -> stringResource(R.string.settings_title)
+    SettingsSubPage.About -> stringResource(R.string.settings_section_about)
     SettingsSubPage.PerApp -> stringResource(R.string.settings_subpage_per_app)
     SettingsSubPage.Connections -> stringResource(R.string.settings_subpage_connections)
     SettingsSubPage.Logs -> stringResource(R.string.settings_subpage_logs)
@@ -194,7 +196,7 @@ fun SettingsPage(
             .padding(horizontal = 16.dp),
     ) {
         // 给固定顶栏留空，内容可从栏下滚过
-        Spacer(Modifier.height(72.dp))
+        Spacer(Modifier.height(chromeContentTopClearance()))
 
         // ---- 外观 ----
         PrefSectionLabel(stringResource(R.string.settings_section_appearance))
@@ -605,62 +607,7 @@ fun SettingsPage(
 
         Spacer(Modifier.height(16.dp))
 
-        // ---- 关于（规范 §8）----
-        PrefSectionLabel(stringResource(R.string.settings_section_about))
-        AboutHeaderBlock()
-        Spacer(Modifier.height(12.dp))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefNavRow(
-                title = stringResource(R.string.about_version_card),
-                desc = stringResource(R.string.about_core_env, Settings.coreKind.displayName),
-                value = BuildConfig.VERSION_NAME,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefNavRow(
-                title = stringResource(R.string.about_intro_title),
-                desc = stringResource(R.string.about_intro_body),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefNavRow(
-                title = stringResource(R.string.about_project_repo),
-                desc = AppUpdateChecker.REPO_URL,
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(AppUpdateChecker.REPO_URL),
-                            ),
-                        )
-                    }
-                },
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        ) {
-            Text(
-                stringResource(R.string.about_footer_tagline),
-                color = LocalInterstellarColors.current.textTertiary,
-                fontSize = 12.sp,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                stringResource(R.string.about_copyright),
-                color = LocalInterstellarColors.current.textTertiary,
-                fontSize = 11.sp,
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ---- 备份与恢复（置于页末，紧贴 DockScrollBottomSpacer，避免被底栏挡住）----
+        // ---- 备份与恢复 ----
         PrefSectionLabel(
             stringResource(R.string.settings_backup_section),
             help = stringResource(R.string.settings_backup_export_desc),
@@ -828,6 +775,16 @@ fun SettingsPage(
             )
         }
 
+        Spacer(Modifier.height(16.dp))
+        // 关于：一级页只留入口行，内容在独立子页
+        PrefSectionLabel(stringResource(R.string.settings_section_about))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.settings_section_about),
+                onClick = { onOpen(SettingsSubPage.About) },
+            )
+        }
+
         DockScrollBottomSpacer()
     }
     }
@@ -852,121 +809,6 @@ private fun PrefSectionLabel(text: String, help: String? = null) {
         )
         if (!help.isNullOrBlank()) {
             MxHelpIcon(text = help, title = text)
-        }
-    }
-}
-
-/**
- * 关于页头部（规范 §8）：非采样磨砂玻璃托图标，应用名 30sp，版本行，检查更新 200×48。
- * 检查更新只直连自有仓库 Releases，有新版 / 已最新 / 失败均明确反馈。
- */
-@Composable
-private fun AboutHeaderBlock() {
-    val colors = LocalInterstellarColors.current
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        LiquidGlassStatusCard(
-            modifier = Modifier.size(92.dp),
-            shape = RoundedCornerShape(24.dp),
-        ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                AppIconImage(
-                    size = 58.dp,
-                    corner = 14.dp,
-                    contentDescription = stringResource(R.string.app_name),
-                )
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Text(
-            stringResource(R.string.app_name),
-            color = colors.text,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            stringResource(R.string.about_version_line, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-            color = colors.textTertiary,
-            fontSize = 13.sp,
-        )
-        Spacer(Modifier.height(16.dp))
-        CheckUpdatePrimaryButton()
-    }
-}
-
-/** 页面主按钮：宽 200、高 48 写死（§7.3 / §8）。 */
-@Composable
-private fun CheckUpdatePrimaryButton() {
-    val colors = LocalInterstellarColors.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val scope = rememberCoroutineScope()
-    var checking by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<AppUpdateChecker.Result?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val networkErrorText = stringResource(R.string.settings_check_update_network_error)
-
-    fun openReleases() {
-        runCatching {
-            context.startActivity(
-                android.content.Intent(
-                    android.content.Intent.ACTION_VIEW,
-                    android.net.Uri.parse(AppUpdateChecker.RELEASES_PAGE),
-                ),
-            )
-        }
-    }
-
-    fun startCheck() {
-        if (checking) return
-        checking = true
-        error = null
-        result = null
-        scope.launch(Dispatchers.IO) {
-            result = runCatching { AppUpdateChecker.check() }.getOrElse {
-                error = it.message ?: networkErrorText
-                null
-            }
-            checking = false
-        }
-    }
-
-    val label = when {
-        checking -> stringResource(R.string.settings_check_update_btn)
-        result is AppUpdateChecker.Result.UpdateAvailable ->
-            stringResource(R.string.settings_check_update_go)
-        else -> stringResource(R.string.settings_check_update_title)
-    }
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        MxButton(
-            text = label,
-            onClick = {
-                when (result) {
-                    is AppUpdateChecker.Result.UpdateAvailable -> openReleases()
-                    else -> startCheck()
-                }
-            },
-            style = MxButtonStyle.Primary,
-            modifier = Modifier.width(200.dp),
-            enabled = !checking,
-            minWidth = 200.dp,
-        )
-        val feedback = when (val r = result) {
-            is AppUpdateChecker.Result.UpdateAvailable ->
-                stringResource(R.string.settings_check_update_available, r.latestTag)
-            is AppUpdateChecker.Result.UpToDate ->
-                stringResource(R.string.settings_check_update_uptodate, r.currentTag)
-            null -> error?.let { stringResource(R.string.settings_check_update_failed, it) }
-        }
-        if (!feedback.isNullOrBlank()) {
-            Spacer(Modifier.height(8.dp))
-            Text(feedback, color = colors.textTertiary, fontSize = 12.sp)
-        }
-        if (checking) {
-            Spacer(Modifier.height(8.dp))
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.primary)
         }
     }
 }

@@ -99,6 +99,7 @@ import com.interstellar.proxy.ui.pages.DashboardPage
 import com.interstellar.proxy.ui.pages.LogsPage
 import com.interstellar.proxy.ui.pages.PerAppProxyPage
 import com.interstellar.proxy.ui.pages.SettingsPage
+import com.interstellar.proxy.ui.pages.AboutPage
 import com.interstellar.proxy.ui.pages.SettingsSubPage
 import com.interstellar.proxy.ui.pages.setLanguageChangedListener
 import com.interstellar.proxy.ui.pages.setThemeChangedListener
@@ -372,9 +373,8 @@ fun AppRoot(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .windowInsetsPadding(
-                                    WindowInsets.safeDrawing.only(
-                                        WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
-                                    ),
+                                    // §1 沉浸：内容伸进状态栏；标题避让由 ProgressiveTopChrome 处理
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                                 ),
                         ) {
                         SubPageContainer(
@@ -387,6 +387,7 @@ fun AppRoot(
                                     onProxyChanged = { appViewModel.refreshProxyConfig() },
                                     onSplitRulesEnabled = { appViewModel.setSplitRulesEnabled(it) },
                                 )
+                                SettingsSubPage.About -> AboutPage()
                                 SettingsSubPage.PerApp -> PerAppProxyPage(onBack = { pop() })
                                 SettingsSubPage.Connections -> ConnectionsPage(connectionsViewModel, appViewModel)
                                 SettingsSubPage.Logs -> LogsPage(logsViewModel)
@@ -440,9 +441,8 @@ fun AppRoot(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .windowInsetsPadding(
-                                        WindowInsets.safeDrawing.only(
-                                            WindowInsetsSides.Horizontal + WindowInsetsSides.Top,
-                                        ),
+                                        // §1 沉浸：勿 statusBarsPadding 顶出内容，否则 Haze 采不到状态栏区
+                                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                                     )
                                     .windowInsetsPadding(
                                         WindowInsets.ime.only(WindowInsetsSides.Bottom),

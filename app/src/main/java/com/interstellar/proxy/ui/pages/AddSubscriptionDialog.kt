@@ -55,6 +55,7 @@ fun AddSubscriptionDialog(
     var name by remember { mutableStateOf("") }
     var url by remember(seededUrl) { mutableStateOf(seededUrl) }
     var text by remember(seededText) { mutableStateOf(seededText) }
+    // 扫码 / 链接 / 文本 三者并列（规范反馈 t182u）
     var mode by remember(seededUrl, seededText) {
         mutableStateOf(
             when {
@@ -63,7 +64,20 @@ fun AddSubscriptionDialog(
                 else -> "url"
             },
         )
-    } // url | text
+    } // scan | url | text
+
+    val tabItems = buildList {
+        if (onScanQr != null) add(stringResource(R.string.subs_scan_qr))
+        add(stringResource(R.string.adddlg_tab_url))
+        add(stringResource(R.string.adddlg_tab_text))
+    }
+    val selectedTab = when {
+        onScanQr != null && mode == "scan" -> 0
+        onScanQr != null && mode == "url" -> 1
+        onScanQr != null && mode == "text" -> 2
+        mode == "text" -> 1
+        else -> 0
+    }
 
     MxDialog(
         show = show,
@@ -72,78 +86,84 @@ fun AddSubscriptionDialog(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             MxSegmented(
-                items = listOf(
-                    stringResource(R.string.adddlg_tab_url),
-                    stringResource(R.string.adddlg_tab_text),
-                ),
-                selected = if (mode == "url") 0 else 1,
-                onSelect = { mode = if (it == 0) "url" else "text" },
+                items = tabItems,
+                selected = selectedTab,
+                onSelect = { idx ->
+                    mode = when {
+                        onScanQr != null && idx == 0 -> "scan"
+                        onScanQr != null && idx == 1 -> "url"
+                        onScanQr != null && idx == 2 -> "text"
+                        idx == 1 -> "text"
+                        else -> "url"
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
-            if (onScanQr != null) {
-                Text(
-                    stringResource(R.string.subs_scan_qr),
-                    color = scheme.primary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = !loading, onClick = onScanQr)
-                        .padding(vertical = 12.dp),
-                )
-                Spacer(Modifier.height(8.dp))
-            }
 
-            MxTextField(
-                value = name,
-                onValueChange = { name = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = stringResource(R.string.adddlg_field_name_optional),
-            )
-            Spacer(Modifier.height(8.dp))
-            if (mode == "url") {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                MxTextField(
-                    value = url,
-                    onValueChange = { url = it },
+            if (mode == "scan" && onScanQr != null) {
+                Text(
+                    stringResource(R.string.subs_scan_qr_cd),
+                    color = scheme.onSurfaceVariantSummary,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(bottom = 12.dp),
+                )
+                MxButton(
+                    text = stringResource(R.string.subs_scan_qr),
+                    style = MxButtonStyle.Primary,
+                    enabled = !loading,
+                    onClick = onScanQr,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = stringResource(R.string.adddlg_url_placeholder),
-                    trailingIcon = {
-                        Text(
-                            stringResource(R.string.adddlg_paste),
-                            color = scheme.primary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    runCatching {
-                                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
-                                        val pasted = cm?.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
-                                        if (!pasted.isNullOrBlank()) url = pasted
-                                    }
-                                }
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
-                    },
                 )
             } else {
                 MxTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp),
-                    placeholder = stringResource(R.string.adddlg_text_placeholder),
-                    singleLine = false,
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = stringResource(R.string.adddlg_field_name_optional),
                 )
+                Spacer(Modifier.height(8.dp))
+                if (mode == "url") {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    MxTextField(
+                        value = url,
+                        onValueChange = { url = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = stringResource(R.string.adddlg_url_placeholder),
+                        trailingIcon = {
+                            Text(
+                                stringResource(R.string.adddlg_paste),
+                                color = scheme.primary,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        runCatching {
+                                            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                                            val pasted = cm?.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                                            if (!pasted.isNullOrBlank()) url = pasted
+                                        }
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        },
+                    )
+                } else {
+                    MxTextField(
+                        value = text,
+                        onValueChange = { text = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp),
+                        placeholder = stringResource(R.string.adddlg_text_placeholder),
+                        singleLine = false,
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // 模态对话框会盖住页面级 toast，导入失败必须在对话框内可读
             if (!loading && error != null) {
                 Text(
                     error,
@@ -155,45 +175,58 @@ fun AddSubscriptionDialog(
                 )
             }
 
-            val enabled = if (mode == "url") url.isNotBlank() else text.isNotBlank()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (loading) {
-                    Text(
-                        stringResource(R.string.adddlg_importing),
-                        color = scheme.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        size = 18.dp,
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    MxButton(
-                        text = stringResource(R.string.adddlg_cancel),
-                        style = MxButtonStyle.Danger,
-                        onClick = onCancel,
-                    )
-                } else {
+            if (mode == "scan") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
                     MxButton(
                         text = stringResource(R.string.adddlg_cancel),
                         onClick = onDismiss,
+                        enabled = !loading,
                     )
-                    Spacer(Modifier.width(10.dp))
-                    MxButton(
-                        text = stringResource(R.string.adddlg_import),
-                        style = MxButtonStyle.Primary,
-                        enabled = enabled,
-                        onClick = {
-                            if (enabled) {
-                                if (mode == "url") onAddUrl(name, url) else onAddText(name, text)
-                            }
-                        },
-                    )
+                }
+            } else {
+                val enabled = if (mode == "url") url.isNotBlank() else text.isNotBlank()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (loading) {
+                        Text(
+                            stringResource(R.string.adddlg_importing),
+                            color = scheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            size = 18.dp,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        MxButton(
+                            text = stringResource(R.string.adddlg_cancel),
+                            style = MxButtonStyle.Danger,
+                            onClick = onCancel,
+                        )
+                    } else {
+                        MxButton(
+                            text = stringResource(R.string.adddlg_cancel),
+                            onClick = onDismiss,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        MxButton(
+                            text = stringResource(R.string.adddlg_import),
+                            style = MxButtonStyle.Primary,
+                            enabled = enabled,
+                            onClick = {
+                                if (enabled) {
+                                    if (mode == "url") onAddUrl(name, url) else onAddText(name, text)
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

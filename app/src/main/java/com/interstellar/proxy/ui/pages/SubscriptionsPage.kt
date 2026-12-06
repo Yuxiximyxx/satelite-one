@@ -71,6 +71,7 @@ import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxToggleRow
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
+import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
@@ -151,7 +152,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Spacer(Modifier.height(72.dp))
+            Spacer(Modifier.height(chromeContentTopClearance()))
 
             val intervalLabel = when (interval) {
                 1 -> stringResource(R.string.subs_interval_hourly)

@@ -63,6 +63,7 @@ import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
+import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
@@ -198,7 +199,7 @@ fun NodesPage(viewModel: AppViewModel) {
     Column(
         modifier = contentMod.padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(72.dp))
+        Spacer(Modifier.height(chromeContentTopClearance()))
 
         val liveItems = remember(currentTab) {
             currentTab?.items ?: emptyList()
