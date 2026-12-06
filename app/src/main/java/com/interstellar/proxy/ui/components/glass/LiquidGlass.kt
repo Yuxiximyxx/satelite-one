@@ -27,30 +27,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.highlight.Highlight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.min
 
 /**
- * 页面层 [LayerBackdrop]，由 MainActivity 写入。
- * 悬浮玻璃层（状态卡、顶栏钮）采样此缓冲；底栏是录制层兄弟，不吃进缓冲。
+ * 页面层 [LayerBackdrop]，由 MainActivity 写入，供**录制层之外**的兄弟悬浮层采样
+ * （底栏 [com.interstellar.proxy.ui.components.dock.FloatingGlassBar]）。
+ *
+ * 重要：首页状态卡 / 顶栏钮落在 HorizontalPager → layerBackdrop **录制子树内**。
+ * 若在子树内对同一 LayerBackdrop 再 [com.kyant.backdrop.drawBackdrop]，会形成自引用采样，
+ * 在 MagicOS（Honor Magic7 Pro）上启动即原生闪退（0.5.15 / 12c5259 实测）。
+ * 因此本文件的内容区「玻璃」只做离地实色/半透明表达，**禁止** drawBackdrop。
  */
 val LocalLayerBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
-/** 与底栏同一套 LIQUID 叠纱。 */
-private fun liquidTint(dark: Boolean): Color = if (dark) {
-    Color(0xFF121212).copy(alpha = 0.32f)
-} else {
-    Color(0xFFFAFAFA).copy(alpha = 0.32f)
-}
-
 /**
- * 液态玻璃表面（Kyant LIQUID 档，与 [com.interstellar.proxy.ui.components.dock.FloatingGlassBar] 同配方）。
- * 无 backdrop 时降级为浅描边半透明实色，避免崩溃，但不冒充液态。
+ * 内容区悬浮表面：阴影 + 描边 + 半透明实色离地（规范 §10.2 实色路径）。
+ * 真 Kyant 液态只留给录制层外的底栏；不在此采样 [LocalLayerBackdrop]。
  */
 @Composable
 fun LiquidGlassSurface(
@@ -59,46 +51,32 @@ fun LiquidGlassSurface(
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val backdrop = LocalLayerBackdrop.current
     val scheme = MiuixTheme.colorScheme
     val dark = scheme.surfaceContainer.luminance() < 0.5f
-    val tint = liquidTint(dark)
+    // 贴近 LIQUID 叠纱观感的半透明表层，但不走 backdrop（避免自引用崩溃）
+    val fill = if (dark) {
+        Color(0xFF121212).copy(alpha = 0.72f)
+    } else {
+        Color(0xFFFAFAFA).copy(alpha = 0.88f)
+    }
     val shadowColor = if (dark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
     val rim = if (dark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.55f)
 
-    val glassMod = if (backdrop != null) {
-        Modifier
-            .shadow(elevation = 8.dp, shape = shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { shape },
-                effects = {
-                    colorControls(saturation = 1.5f)
-                    blur(8.dp.toPx())
-                    lens(
-                        refractionHeight = min(24.dp.toPx(), size.minDimension / 2f),
-                        refractionAmount = min(24.dp.toPx(), size.minDimension),
-                        chromaticAberration = true,
-                    )
-                },
-                highlight = { Highlight(alpha = 0.85f) },
-                shadow = { null },
-                onDrawSurface = { drawRect(tint) },
-            )
-            .clip(shape)
-            .border(1.dp, rim, shape)
-    } else {
-        // 无 backdrop（例如预览）时用实色+描边表达离地，不冒充液态玻璃
-        Modifier
-            .shadow(elevation = 6.dp, shape = shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
-            .clip(shape)
-            .background(scheme.surfaceContainer, shape)
-            .border(1.dp, rim.copy(alpha = rim.alpha * 0.7f), shape)
-    }
+    val surfaceMod = Modifier
+        .shadow(
+            elevation = 8.dp,
+            shape = shape,
+            clip = false,
+            ambientColor = shadowColor,
+            spotColor = shadowColor,
+        )
+        .clip(shape)
+        .background(fill, shape)
+        .border(1.dp, rim, shape)
 
     Box(
         modifier = modifier
-            .then(glassMod)
+            .then(surfaceMod)
             .then(
                 if (onClick != null) {
                     Modifier
@@ -113,7 +91,8 @@ fun LiquidGlassSurface(
 }
 
 /**
- * 顶栏悬浮玻璃圆钮（规范 §9.2 / §10.4）：触控 ≥48dp，图标 ≥24dp。
+ * 顶栏悬浮圆钮（规范 §9.2 / §10.4）：触控 ≥48dp，图标 ≥24dp。
+ * 不采样页面 LayerBackdrop（见文件头崩溃说明）。
  */
 @Composable
 fun LiquidGlassIconButton(
@@ -143,7 +122,8 @@ fun LiquidGlassIconButton(
 }
 
 /**
- * 首页状态大卡外壳：16dp 边距内通栏由调用方控制；卡内边距 16dp。
+ * 首页状态大卡外壳：通栏由调用方控制；卡内边距 16dp。
+ * 不采样页面 LayerBackdrop（见文件头崩溃说明）。
  */
 @Composable
 fun LiquidGlassStatusCard(
