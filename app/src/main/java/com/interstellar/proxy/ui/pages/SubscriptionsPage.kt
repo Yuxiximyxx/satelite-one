@@ -70,6 +70,7 @@ import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxToggleRow
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
+import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
@@ -120,34 +121,13 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
             onRefresh = { viewModel.refreshAll() },
             modifier = Modifier.fillMaxSize(),
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-        ) {
-            MxTopBar(
-                kicker = "SUBSCRIPTIONS",
-                title = stringResource(R.string.subs_title),
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Filled.QrCodeScanner,
-                            contentDescription = stringResource(R.string.subs_scan_qr_cd),
-                            tint = colors.accent,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clickable {
-                                    scanLauncher.launch(
-                                        ScanOptions()
-                                            .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                            .setPrompt(context.getString(R.string.subs_scan_qr))
-                                            .setBeepEnabled(false)
-                                            .setOrientationLocked(true),
-                                    )
-                                },
-                        )
-                        Spacer(Modifier.width(10.dp))
+        ProgressiveTopChrome(
+            topBar = {
+                MxTopBar(
+                    kicker = "SUBSCRIPTIONS",
+                    title = stringResource(R.string.subs_title),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    trailing = {
                         Text(
                             stringResource(R.string.subs_add),
                             color = colors.accent,
@@ -162,9 +142,16 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                                 }
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
                         )
-                    }
-                },
-            )
+                    },
+                )
+            },
+        ) { contentMod ->
+        Column(
+            modifier = contentMod
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+        ) {
+            Spacer(Modifier.height(72.dp))
 
             val intervalLabel = when (interval) {
                 1 -> stringResource(R.string.subs_interval_hourly)
@@ -289,6 +276,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
             }
             DockScrollBottomSpacer()
         }
+        } // ProgressiveTopChrome
         }
         SubscriptionsToast(viewModel, Modifier.align(Alignment.BottomCenter))
     }
@@ -351,6 +339,15 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
             },
             initialUrl = scanSeedUrl,
             initialText = scanSeedText,
+            onScanQr = {
+                scanLauncher.launch(
+                    ScanOptions()
+                        .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        .setPrompt(context.getString(R.string.subs_scan_qr))
+                        .setBeepEnabled(false)
+                        .setOrientationLocked(true),
+                )
+            },
             onAddUrl = { name, url ->
                 viewModel.addSubscriptionFromUrl(name, url)
             },

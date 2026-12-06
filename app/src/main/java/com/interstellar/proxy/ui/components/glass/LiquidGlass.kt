@@ -107,8 +107,16 @@ fun LiquidGlassSurface(
                 0.55f to highlightBottom.copy(alpha = 0f),
                 1f to highlightBottom,
             )
+            // 描边圆角必须与 shape 一致：圆钮用半短边，卡片用真实圆角（默认 16dp），
+            // 禁止用 minDimension/2 把卡片画成胶囊弧（0.5.18 状态卡异样弧线）。
             val radius = when (shape) {
-                is RoundedCornerShape -> size.minDimension / 2f // 圆钮近似；卡片由 clip 约束
+                CircleShape -> size.minDimension / 2f
+                is RoundedCornerShape -> {
+                    // 取左上角半径；百分比形状按短边换算
+                    val topStart = shape.topStart
+                    val resolved = topStart.toPx(size, this)
+                    if (resolved <= 0f || resolved.isNaN()) 16.dp.toPx() else resolved
+                }
                 else -> 16.dp.toPx()
             }
             drawRoundRect(

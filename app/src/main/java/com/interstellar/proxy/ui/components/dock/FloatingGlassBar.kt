@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -221,9 +222,9 @@ fun FloatingGlassBar(
     val surround = dockSurround(darkBar)
     // LIQUID 档叠纱（深 #121212 α0.32 / 浅 #FAFAFA α0.32）
     val glassTint = if (darkBar) {
-        Color(0xFF121212).copy(alpha = 0.32f)
+        Color(0xFF121212).copy(alpha = 0.48f)
     } else {
-        Color(0xFFFAFAFA).copy(alpha = 0.32f)
+        Color(0xFFFAFAFA).copy(alpha = 0.48f)
     }
     // LIQUID 档选中药丸：近黑薄膜（深 α0.12 / 浅 α0.08）
     val pillColor = Color.Black.copy(alpha = if (darkBar) 0.12f else 0.08f)
@@ -364,6 +365,7 @@ fun FloatingGlassBar(
 
     Box(
         modifier = modifier
+            .zIndex(10f)
             .navigationBarsPadding()
             .padding(bottom = DOCK_BOTTOM_GAP),
         contentAlignment = Alignment.Center,

@@ -46,6 +46,7 @@ fun AddSubscriptionDialog(
     show: Boolean = true,
     initialUrl: String = "",
     initialText: String = "",
+    onScanQr: (() -> Unit)? = null,
 ) {
     val colors = LocalInterstellarColors.current
     val scheme = MiuixTheme.colorScheme
@@ -80,6 +81,20 @@ fun AddSubscriptionDialog(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(12.dp))
+            if (onScanQr != null) {
+                Text(
+                    stringResource(R.string.subs_scan_qr),
+                    color = scheme.primary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(enabled = !loading, onClick = onScanQr)
+                        .padding(vertical = 12.dp),
+                )
+                Spacer(Modifier.height(8.dp))
+            }
 
             MxTextField(
                 value = name,

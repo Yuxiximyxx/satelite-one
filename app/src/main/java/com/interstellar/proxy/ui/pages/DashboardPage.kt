@@ -67,6 +67,7 @@ import com.interstellar.proxy.ui.components.FaceMark
 import com.interstellar.proxy.ui.components.OrbitHero
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
+import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -131,44 +132,46 @@ fun DashboardPage(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         val heroSize = 196.dp.coerceAtMost(maxWidth - 140.dp)
+        ProgressiveTopChrome(
+            topBar = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 8.dp, bottom = 4.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.app_name),
+                            color = colors.text,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(R.string.app_tagline),
+                            color = colors.textTertiary,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.sp,
+                        )
+                    }
+                    LiquidGlassIconButton(
+                        icon = Icons.AutoMirrored.Outlined.TrendingUp,
+                        contentDescription = stringResource(R.string.dash_monitor),
+                        onClick = { onOpenSubPage(SettingsSubPage.Connections) },
+                    )
+                }
+            },
+        ) { contentMod ->
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = contentMod
                 .heightIn(min = viewportHeight)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // ── 顶栏：品牌 + 监控/设置 玻璃圆钮
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 4.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.app_name),
-                        color = colors.text,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        stringResource(R.string.app_tagline),
-                        color = colors.textTertiary,
-                        fontSize = 11.sp,
-                        letterSpacing = 1.sp,
-                    )
-                }
-                LiquidGlassIconButton(
-                    icon = Icons.AutoMirrored.Outlined.TrendingUp,
-                    contentDescription = stringResource(R.string.dash_monitor),
-                    onClick = { onOpenSubPage(SettingsSubPage.Connections) },
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(72.dp))
 
             // ── Hero：状态驱动的主视觉，点击连接/断开
             val heroStyle = Settings.heroStyle
@@ -610,6 +613,7 @@ fun DashboardPage(
 
             DockScrollBottomSpacer()
         }
+        } // ProgressiveTopChrome
         val exitIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
             ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
         IpRiskSheet(

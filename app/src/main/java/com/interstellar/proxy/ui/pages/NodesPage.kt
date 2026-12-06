@@ -62,6 +62,7 @@ import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
+import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
@@ -177,20 +178,27 @@ fun NodesPage(viewModel: AppViewModel) {
         if (arrived.isNotEmpty()) pendingTags -= arrived
     }
 
+    val activeSub = subscriptions.find { it.id == activeId }
+    val subNote = when {
+        mixEnabled && mixIds.isNotEmpty() ->
+            subscriptions.filter { it.id in mixIds }.joinToString(" · ") { it.name }
+        activeSub != null -> activeSub.name
+        else -> null
+    }
+    ProgressiveTopChrome(
+        topBar = {
+            MxTopBar(
+                kicker = "NODES",
+                title = stringResource(R.string.nodes_title),
+                titleNote = subNote,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        },
+    ) { contentMod ->
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
+        modifier = contentMod.padding(horizontal = 16.dp),
     ) {
-        // 当前节点池来源:激活订阅;Mix 则多个订阅名以 · 连接
-        val activeSub = subscriptions.find { it.id == activeId }
-        val subNote = when {
-            mixEnabled && mixIds.isNotEmpty() ->
-                subscriptions.filter { it.id in mixIds }.joinToString(" · ") { it.name }
-            activeSub != null -> activeSub.name
-            else -> null
-        }
-        MxTopBar(kicker = "NODES", title = stringResource(R.string.nodes_title), titleNote = subNote)
+        Spacer(Modifier.height(72.dp))
 
         val liveItems = remember(currentTab) {
             currentTab?.items ?: emptyList()
@@ -726,6 +734,7 @@ fun NodesPage(viewModel: AppViewModel) {
             )
         }
     }
+    } // ProgressiveTopChrome
 }
 
 @OptIn(ExperimentalFoundationApi::class)

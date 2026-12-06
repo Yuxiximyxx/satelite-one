@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -59,6 +58,7 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.WebDavClient
 import com.interstellar.proxy.data.StatusCopyTemplates
 import com.interstellar.proxy.data.net.AppUpdateChecker
+import com.interstellar.proxy.ui.components.AppIconImage
 import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
@@ -70,7 +70,7 @@ import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
-import com.interstellar.proxy.ui.components.miuix.TopBarProgressiveScrim
+import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
@@ -179,16 +179,22 @@ fun SettingsPage(
         else -> themeMode
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-    // §6.6：顶栏区渐进表面色 tint（非玻璃层）；与页面底色衔接，无横向分界实色带
-    TopBarProgressiveScrim(Modifier.align(Alignment.TopCenter), height = 112.dp)
+    ProgressiveTopChrome(
+        topBar = {
+            MxTopBar(
+                kicker = "PREFERENCES",
+                title = stringResource(R.string.settings_title),
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        },
+    ) { contentMod ->
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = contentMod
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        MxTopBar(kicker = "PREFERENCES", title = stringResource(R.string.settings_title))
+        // 给固定顶栏留空，内容可从栏下滚过
+        Spacer(Modifier.height(72.dp))
 
         // ---- 外观 ----
         PrefSectionLabel(stringResource(R.string.settings_section_appearance))
@@ -824,8 +830,9 @@ fun SettingsPage(
 
         DockScrollBottomSpacer()
     }
-    } // Box + progressive scrim
-}
+    }
+} // ProgressiveTopChrome
+
 
 /** Uppercase wide-tracked section label, reference style. */
 @Composable
@@ -865,10 +872,10 @@ private fun AboutHeaderBlock() {
             shape = RoundedCornerShape(24.dp),
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Image(
-                    painter = painterResource(R.mipmap.ic_launcher),
+                AppIconImage(
+                    size = 58.dp,
+                    corner = 14.dp,
                     contentDescription = stringResource(R.string.app_name),
-                    modifier = Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)),
                 )
             }
         }

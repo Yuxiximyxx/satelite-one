@@ -72,6 +72,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -107,6 +108,7 @@ import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 import com.interstellar.proxy.ui.components.dock.subPageScrollBottomInset
 import com.interstellar.proxy.ui.components.glass.LocalLayerBackdrop
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
+import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -430,6 +432,7 @@ fun AppRoot(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .zIndex(0f)
                                     .layerBackdrop(backdrop)
                                     .background(colors.bg),
                             ) {
@@ -483,7 +486,9 @@ fun AppRoot(
                                 ),
                                 selectedIndex = pagerState.currentPage,
                                 onSelect = { i -> jumpTo(tabs[i]) },
-                                modifier = Modifier.align(Alignment.BottomCenter),
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .zIndex(10f),
                                 glass = true,
                             )
                         }
@@ -537,34 +542,33 @@ private fun SubPageContainer(
 ) {
     val scheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     androidx.activity.compose.BackHandler { onBack() }
-    // 底部留白由内容侧 LocalDockBottomInset（子页 = 导航 inset + 24）承担，
-    // 这里不再叠 safeDrawing.Bottom，避免双重垫高；也不加实色底带。
-    Column(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        // 顶栏返回：48dp 圆钮，首钮距边 16dp（§7.3）；非采样磨砂玻璃
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .heightIn(min = 48.dp),
-        ) {
-            LiquidGlassIconButton(
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.main_back),
-                onClick = onBack,
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                title,
-                color = scheme.onBackground,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Box(modifier = Modifier.weight(1f)) {
+    // 底部留白由内容侧 LocalDockBottomInset；顶栏 §6.6 渐进模糊。
+    ProgressiveTopChrome(
+        topBar = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .heightIn(min = 48.dp),
+            ) {
+                LiquidGlassIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.main_back),
+                    onClick = onBack,
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    title,
+                    color = scheme.onBackground,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
+    ) { contentMod ->
+        Box(modifier = contentMod) {
             content()
         }
     }
