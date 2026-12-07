@@ -85,3 +85,4 @@ fun StatusPill(
             letterSpacing = 1.5.sp,
         )
     }
+}
