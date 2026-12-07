@@ -37,6 +37,7 @@ import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxCardRadius
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -146,7 +147,10 @@ private fun AboutHeaderBlock() {
     ) {
         LiquidGlassStatusCard(
             modifier = Modifier.size(92.dp),
-            shape = RoundedCornerShape(24.dp),
+            // 圆角统一（0.5.29）：头部面板与首页状态卡同为
+            // LiquidGlassStatusCard，原 24dp 是全应用唯一 outlier，
+            // 归一到卡圆角令牌 16dp。
+            shape = RoundedCornerShape(MxCardRadius),
         ) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 AppIconImage(

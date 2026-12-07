@@ -13,6 +13,16 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
+ * 全应用内容卡圆角（规范 §2「表面一致性」）：同页同值、跨页同值，
+ * 只许在此一处定义；手工表面（节点行、井、容器）也引用本令牌，
+ * 不许逐卡自调。胶囊与圆形件的 50% 圆角不在此列。
+ */
+val MxCardRadius: Dp = 16.dp
+
+/** 嵌套内层元素圆角：随外层卡等比收小（卡内井、工具条小件）。 */
+val MxInnerRadius: Dp = 12.dp
+
+/**
  * 对应旧 [com.interstellar.proxy.ui.components.GlassCard] 的签名，
  * 底层换成 miuix [Card]。[border] 是 [com.interstellar.proxy.ui.components.IosCard]
  * 的可选描边，默认空，不影响 GlassCard 调用点。
@@ -20,11 +30,16 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
  * 迁移 IosCard 时把 [contentPadding] 设为 0.dp（行组件自带内边距）。
  *
  * 无 [onClick] 时走静态 Card 重载，避免 interactive 重载把子控件点击吃掉。
+ *
+ * 表面色口径（规范 §2「表面色统一」）：miuix [Card] 的填充即主题
+ * `surfaceContainer`；凡手工表面（井、胶囊容器、轨道、节点行等）
+ * 一律用同一令牌 `MiuixTheme.colorScheme.surfaceContainer`，
+ * 不许再用旧色板的 bgDeep / panel / panelSolid 逐卡手调。
  */
 @Composable
 fun MxCard(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
+    cornerRadius: Dp = MxCardRadius,
     contentPadding: Dp = 14.dp,
     onClick: (() -> Unit)? = null,
     border: Color? = null,

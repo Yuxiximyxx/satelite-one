@@ -1,13 +1,11 @@
 package com.interstellar.proxy.ui.components.glass
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -19,29 +17,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastFirstOrNull
+import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
  * 页面层 [LayerBackdrop]，由 MainActivity 写入，供**录制层之外**的兄弟悬浮层采样（底栏）。
@@ -52,9 +66,54 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 val LocalLayerBackdrop = compositionLocalOf<LayerBackdrop?> { null }
 
 /**
+ * 拖拽形变状态：与 MagicCube GlassUi 的 DragDeformState 逐参数一致
+ * （移植自 Marea / Kyant catalog 的 InteractiveHighlight 口径）——
+ * 按下时 pressProgress 以 spring(0.5, 300) 涨到 1，拖动时记录指针
+ * 相对按下点的偏移（位置直接 snap 跟手），松手后偏移以同一弹簧
+ * 回到按下点、pressProgress 落回 0，形变随之回弹。只管动画值，
+ * 手势与图层数学在 [LiquidGlassSurface]。
+ */
+private class DragDeformState(private val animationScope: CoroutineScope) {
+    private val pressSpec = spring<Float>(0.5f, 300f, 0.001f)
+    private val positionSpec = spring(0.5f, 300f, Offset.VisibilityThreshold)
+    private val pressAnim = Animatable(0f, 0.001f)
+    private val positionAnim =
+        Animatable(Offset.Zero, Offset.VectorConverter, Offset.VisibilityThreshold)
+    private var startPosition = Offset.Zero
+
+    val pressProgress: Float get() = pressAnim.value
+    val offset: Offset get() = positionAnim.value - startPosition
+
+    fun press(position: Offset) {
+        startPosition = position
+        animationScope.launch {
+            launch { pressAnim.animateTo(1f, pressSpec) }
+            launch { positionAnim.snapTo(startPosition) }
+        }
+    }
+
+    fun dragTo(position: Offset) {
+        animationScope.launch { positionAnim.snapTo(position) }
+    }
+
+    fun release() {
+        animationScope.launch {
+            launch { pressAnim.animateTo(0f, pressSpec) }
+            launch { positionAnim.animateTo(startPosition, positionSpec) }
+        }
+    }
+}
+
+/**
  * 非采样玻璃质感（§6.2）：磨砂填充 + 高光描边 + 与实色拉开反差。
  * 有折射的真 Kyant 液态只留给录制层外的底栏；本表面计入玻璃层上限，但不冒充液态。
- * 按压缩放 0.88（spring ζ≈0.55 / k500 量级）。
+ *
+ * 可点击时走规范 §6.5 原地拖拽形变（与 MagicCube GlassUi 玻璃钮
+ * 同一口径，0.5.29 起）：手指在钮上按住拖动，钮原地按拖动方向 /
+ * 速度方向性拉伸、松手弹簧回弹，占位尺寸不变；点击在手势里手动
+ * 判定（总位移超过 touchSlop 视为拖拽、不触发点击）。旧版均匀
+ * 缩放 0.88 的按压反馈太弱，小乐真机反馈「没感觉出来」，勿回退。
+ * 不可点击的静态玻璃卡不加任何按压反馈（§6.5）。
  */
 @Composable
 fun LiquidGlassSurface(
@@ -75,20 +134,7 @@ fun LiquidGlassSurface(
     val highlightTop = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.92f)
     val highlightBottom = if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.08f)
 
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.88f else 1f,
-        animationSpec = spring(
-            dampingRatio = 0.55f,
-            stiffness = 500f,
-            visibilityThreshold = Spring.DefaultDisplacementThreshold,
-        ),
-        label = "frostPress",
-    )
-
     val surfaceMod = Modifier
-        .scale(scale)
         .shadow(
             elevation = 10.dp,
             shape = shape,
@@ -133,22 +179,77 @@ fun LiquidGlassSurface(
             shape = shape,
         )
 
+    if (onClick == null) {
+        Box(
+            modifier = modifier.then(surfaceMod),
+            content = content,
+        )
+        return
+    }
+
+    // ── 可点击：§6.5 原地拖拽形变（MagicCube GlassUi 同款数学）──
+    // 钮的布局占位不动：按下进度先把钮整体放大（1 + 4dp/高 × 进度），
+    // 拖动偏移经 tanh 阻尼换算成微位移（导数 0.05、封顶钮尺寸，
+    // 肉眼是「被手指黏住」而非跟着跑），再按偏移方向做方向性拉伸：
+    // 沿拖动轴的那一维额外放大，另一维不动；松手弹簧回弹。
+    // 磨砂层与内容层共用同一图层变换，整体一起形变。
+    val animationScope = rememberCoroutineScope()
+    val deform = remember(animationScope) { DragDeformState(animationScope) }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val deformLayer: GraphicsLayerScope.() -> Unit = {
+        val width = size.width
+        val height = size.height
+        val progress = deform.pressProgress
+        val scale = lerp(1f, 1f + 4.dp.toPx() / height, progress)
+        val maxOffset = size.minDimension
+        val initialDerivative = 0.05f
+        val offset = deform.offset
+        translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
+        translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
+        val maxDragScale = 4.dp.toPx() / height
+        val offsetAngle = atan2(offset.y, offset.x)
+        scaleX = scale +
+            maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
+            (width / height).coerceAtMost(1f)
+        scaleY = scale +
+            maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
+            (height / width).coerceAtMost(1f)
+    }
     Box(
         modifier = modifier
+            .graphicsLayer(deformLayer)
             .then(surfaceMod)
-            .then(
-                if (onClick != null) {
-                    Modifier
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null,
-                            onClick = onClick,
-                        )
-                        .semantics { role = Role.Button }
-                } else {
-                    Modifier
-                },
-            ),
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                onClick { currentOnClick(); true }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    deform.press(down.position)
+                    var dragged = false
+                    var lastChange: PointerInputChange? = null
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.fastFirstOrNull { it.id == down.id }
+                        if (change == null) break
+                        lastChange = change
+                        if (!change.pressed) break
+                        change.consume()
+                        deform.dragTo(change.position)
+                        if ((change.position - down.position).getDistance() >
+                            viewConfiguration.touchSlop
+                        ) {
+                            dragged = true
+                        }
+                    }
+                    deform.release()
+                    if (lastChange?.changedToUpIgnoreConsumed() == true && !dragged) {
+                        currentOnClick()
+                    }
+                }
+            },
         content = content,
     )
 }

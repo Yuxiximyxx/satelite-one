@@ -68,6 +68,7 @@ import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import com.interstellar.proxy.ui.localizedCountryName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.nekohasekai.libbox.Libbox
 import com.interstellar.proxy.core.CoreGroup
 import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
@@ -357,15 +358,17 @@ fun DashboardPage(
 
                 Spacer(Modifier.height(12.dp))
 
-                // ── 内核分段行（MxSegmented 现规格照旧）
+                // ── 内核卡（0.5.29 标签归属）：「内核」标签原飘在分段条
+                // 左侧卡外、孤置无所属表面；现收进卡内作小灰字标题
+                // （与流量/订阅卡的卡内标题同款），分段条在标题下。
                 val coreOrder = listOf(
                     com.interstellar.proxy.core.CoreKind.SINGBOX,
                     com.interstellar.proxy.core.CoreKind.MIHOMO,
                     com.interstellar.proxy.core.CoreKind.XRAY,
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                MxCard(
                     modifier = Modifier.fillMaxWidth(),
+                    contentPadding = 16.dp,
                 ) {
                     Text(
                         stringResource(R.string.dash_core_label),
@@ -373,8 +376,8 @@ fun DashboardPage(
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 1.sp,
-                        modifier = Modifier.width(30.dp),
                     )
+                    Spacer(Modifier.height(8.dp))
                     MxSegmented(
                         items = coreOrder.map { it.displayName },
                         selected = coreOrder.indexOf(coreKind).coerceAtLeast(0),
@@ -384,7 +387,7 @@ fun DashboardPage(
                                 viewModel.switchCore(picked)
                             }
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         controlHeight = 40.dp,
                     )
                 }
@@ -602,7 +605,10 @@ fun DashboardPage(
                                 .fillMaxWidth()
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(androidx.compose.ui.graphics.lerp(colors.bgDeep, colors.text, 0.18f)),
+                                // 轨道色统一（0.5.29）：旧 lerp(bgDeep, text)
+                                // 是逐卡手调的藏青灰；改主题 surface 令牌，
+                                // 在 surfaceContainer 卡面上成凹槽，与订阅页同口径。
+                                .background(MiuixTheme.colorScheme.surface),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -676,19 +682,6 @@ private fun PowerButton(
                 .size(34.dp),
         )
     }
-}
-
-@Composable
-private fun InstrumentCaption(text: String) {
-    val colors = LocalInterstellarColors.current
-    Text(
-        text,
-        color = colors.textTertiary,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        letterSpacing = 1.sp,
-        modifier = Modifier.padding(start = 12.dp, bottom = 6.dp),
-    )
 }
 
 /** 遥测半幅卡：实色 MxCard（规范 §9.3），左上小标签，两卡统一尺寸。 */
@@ -788,7 +781,9 @@ private fun StatusChip(
         horizontalArrangement = Arrangement.Center,
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(colors.bgDeep)
+            // 表面色统一（0.5.29）：旧色板 bgDeep 偏藏青，与卡面
+            // 表面系脱节；改主题 surfaceContainer 同一令牌。
+            .background(MiuixTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

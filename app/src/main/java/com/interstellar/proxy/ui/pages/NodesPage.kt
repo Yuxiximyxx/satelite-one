@@ -62,6 +62,8 @@ import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
+import com.interstellar.proxy.ui.components.miuix.MxCardRadius
+import com.interstellar.proxy.ui.components.miuix.MxInnerRadius
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
@@ -388,7 +390,7 @@ fun NodesPage(viewModel: AppViewModel) {
                 .padding(bottom = 8.dp),
         ) {
             // 填充圆角搜索条：与分组卡 / 下方芯片同系，避免 MxTextField 厚描边
-            val searchShape = RoundedCornerShape(12.dp)
+            val searchShape = RoundedCornerShape(MxInnerRadius)
             BasicTextField(
                 value = nodeQuery,
                 onValueChange = { nodeQuery = it },
@@ -398,7 +400,7 @@ fun NodesPage(viewModel: AppViewModel) {
                     .weight(1f)
                     .height(40.dp)
                     .clip(searchShape)
-                    .background(colors.bgDeep)
+                    .background(MiuixTheme.colorScheme.surfaceContainer)
                     .padding(horizontal = 12.dp),
                 decorationBox = { inner ->
                     Box(
@@ -424,8 +426,8 @@ fun NodesPage(viewModel: AppViewModel) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .height(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (badSelected) colors.primaryMuted else colors.bgDeep)
+                    .clip(RoundedCornerShape(MxInnerRadius))
+                    .background(if (badSelected) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
                     .clickable { onlyBadNodes = !onlyBadNodes }
                     .padding(horizontal = 12.dp),
             ) {
@@ -459,8 +461,8 @@ fun NodesPage(viewModel: AppViewModel) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (gridView) colors.primaryMuted else colors.panel)
+                    .clip(RoundedCornerShape(MxInnerRadius))
+                    .background(if (gridView) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
                     .clickable { viewModel.setNodesGridView(!gridView) },
             ) {
                 Icon(
@@ -475,7 +477,7 @@ fun NodesPage(viewModel: AppViewModel) {
             val testActive = testing || testProgress != null
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(MxInnerRadius))
                     .background(colors.primaryMuted)
                     .clickable {
                         if (!testRunning) {
@@ -530,8 +532,8 @@ fun NodesPage(viewModel: AppViewModel) {
             val pinging by viewModel.pinging.collectAsState()
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (pinging) colors.primaryMuted else colors.bgDeep)
+                    .clip(RoundedCornerShape(MxInnerRadius))
+                    .background(if (pinging) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
                     .clickable {
                         if (!testRunning) {
                             preRunDelays = delays
@@ -754,14 +756,14 @@ private fun NodeRow(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(MxCardRadius))
             .then(
                 if (selected) {
                     Modifier
                         .background(colors.primaryMuted)
-                        .border(1.dp, colors.primaryBorder, RoundedCornerShape(14.dp))
+                        .border(1.dp, colors.primaryBorder, RoundedCornerShape(MxCardRadius))
                 } else {
-                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(MxCardRadius))
                 },
             )
             .combinedClickable(
@@ -840,14 +842,14 @@ private fun NodeGridCell(
         modifier = Modifier
             .fillMaxWidth()
             .height(104.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(MxCardRadius))
             .then(
                 if (selected) {
                     Modifier
                         .background(colors.primaryMuted)
-                        .border(1.dp, colors.primaryBorder, RoundedCornerShape(14.dp))
+                        .border(1.dp, colors.primaryBorder, RoundedCornerShape(MxCardRadius))
                 } else {
-                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(MxCardRadius))
                 },
             )
             .combinedClickable(
@@ -1214,7 +1216,7 @@ private fun GroupTabRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (selected) colors.primaryMuted else colors.bgDeep)
+                    .background(if (selected) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
                     .border(
                         1.dp,
                         if (selected) colors.primaryBorder else colors.border,

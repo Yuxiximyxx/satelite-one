@@ -35,6 +35,7 @@ import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
+import com.interstellar.proxy.ui.components.miuix.MxInnerRadius
 import com.interstellar.proxy.ui.components.miuix.MxListItem
 import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
@@ -94,8 +95,11 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
                         color = LocalInterstellarColors.current.primary,
                         fontSize = 12.sp,
                         modifier = Modifier
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                            .background(LocalInterstellarColors.current.bgDeep)
+                            // 表面/圆角统一（0.5.29）：旧 bgDeep 藏青井 +
+                            // 10dp 自调圆角；改 surfaceContainer 令牌 +
+                            // 内层圆角令牌，与节点页工具行同系。
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(MxInnerRadius))
+                            .background(MiuixTheme.colorScheme.surfaceContainer)
                             .clickable { viewModel.applyDnsPreset(preset.id) }
                             .padding(horizontal = 10.dp, vertical = 12.dp),
                     )

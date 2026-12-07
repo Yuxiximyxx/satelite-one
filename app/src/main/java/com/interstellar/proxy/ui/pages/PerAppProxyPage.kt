@@ -277,7 +277,9 @@ private fun AppIcon(app: AppEntry, size: androidx.compose.ui.unit.Dp) {
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(10.dp))
-            .background(scheme.secondaryContainer),
+            // 表面色统一（0.5.29）：图标底改主题 surfaceContainer
+            // 令牌，与全应用表面系一致（原 secondaryContainer 偏色）。
+            .background(scheme.surfaceContainer),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {

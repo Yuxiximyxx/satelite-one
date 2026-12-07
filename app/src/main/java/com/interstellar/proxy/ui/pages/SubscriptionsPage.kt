@@ -38,6 +38,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -491,8 +492,10 @@ private fun SubscriptionCard(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    // 轨道加深一档：bgDeep 与卡面太近、进度读不出
-                    .background(androidx.compose.ui.graphics.lerp(colors.bgDeep, colors.text, 0.18f)),
+                    // 轨道色统一（0.5.29）：旧 lerp(bgDeep, text) 是逐卡
+                    // 手调的藏青灰；改主题 surface 令牌，在
+                    // surfaceContainer 卡面上成凹槽，与首页同口径。
+                    .background(MiuixTheme.colorScheme.surface),
             ) {
                 val animated by animateFloatAsState(
                     targetValue = ratio,
@@ -575,7 +578,7 @@ private fun FormatBadge(label: String, active: Boolean, activeHint: String) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (active) colors.primaryMuted else colors.bgDeep)
+            .background(if (active) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
             .border(
                 1.dp,
                 if (active) colors.primaryBorder else colors.border,
@@ -666,7 +669,9 @@ private fun SubscriptionsToast(viewModel: AppViewModel, modifier: Modifier = Mod
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
-                .background(colors.panelSolid)
+                // 表面色统一（0.5.29）：旧 panelSolid 是藏青实色，
+                // 与全应用表面系脱节；改主题 surfaceContainer 令牌。
+                .background(MiuixTheme.colorScheme.surfaceContainer)
                 .border(
                     1.dp,
                     if (ok) colors.primaryBorder else colors.border,

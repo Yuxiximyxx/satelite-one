@@ -104,6 +104,18 @@ class DampedDragAnimation(
                     .filter { abs(it - valueAnimation.targetValue) < threshold }
                     .first()
             }
+            // 点按保压（0.5.29）：快速点按时手指在 pressProgress 涨满
+            // 之前就抬起，松手立刻反转会把按压脉冲掐掉，肉眼几乎
+            // 无感（小乐真机反馈「没感觉出来」）。等它涨过 0.75
+            // 再落，保证每次点按都有一记完整的 pressProgress 脉冲
+            // （透镜增幅 / 内阴影 / 图标绽放都由它驱动）。拖动松手
+            // 时它早已是 1，此等待直接跳过，拖动行为与弹簧参数
+            // 一律不动。
+            if (pressProgressAnimation.value < 0.75f) {
+                snapshotFlow { pressProgressAnimation.value }
+                    .filter { it >= 0.75f }
+                    .first()
+            }
             launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
