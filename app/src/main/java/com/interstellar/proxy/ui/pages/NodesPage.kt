@@ -1,11 +1,16 @@
 package com.interstellar.proxy.ui.pages
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,31 +26,53 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -54,24 +81,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.R
+import com.interstellar.proxy.core.CoreGroup
 import com.interstellar.proxy.data.SubscriptionRepository
-import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.config.ConfigBuilder
+import com.interstellar.proxy.data.model.ProxyNode
 import com.interstellar.proxy.ui.AppViewModel
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
+import com.interstellar.proxy.ui.components.glass.LiquidGlassSurface
 import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
-import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxCardRadius
 import com.interstellar.proxy.ui.components.miuix.MxInnerRadius
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
-import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private data class NodeEntry(
     val tag: String,
@@ -82,7 +112,7 @@ private data class NodeEntry(
     /** Source subscription name in mix mode; null otherwise. */
     val source: String? = null,
     /** Full node model when the tag maps into the stored pool. */
-    val node: com.interstellar.proxy.data.model.ProxyNode? = null,
+    val node: ProxyNode? = null,
 ) {
     val label: String get() = title ?: tag
 }
@@ -91,6 +121,198 @@ private fun isGroupItem(item: NodeEntry): Boolean {
     // mihomo reports "Selector"/"URLTest" capitalized, libbox lowercase
     val t = item.type.lowercase()
     return item.tag == ConfigBuilder.AUTO_TAG || t == "urltest" || t == "selector"
+}
+
+/** One swipeable group page: a real core group, or the virtual 智能 page. */
+private data class TabPage(
+    val tag: String,
+    val group: CoreGroup?,
+    val isSmart: Boolean,
+)
+
+/** Per-tab derived list state (items / highlight / test scope). */
+private data class TabComputed(
+    val nodeItems: List<NodeEntry>,
+    val groupItems: List<NodeEntry>,
+    val selectedTag: String,
+    val testScopeTags: List<String>?,
+)
+
+private fun TabPage.isMain(mainGroup: CoreGroup?): Boolean = group?.tag == mainGroup?.tag
+
+/**
+ * The pre-0.5.30 single-tab computation, parameterized by page so every
+ * pager page derives its own items/highlight/scope with identical rules.
+ */
+private fun computeTab(
+    page: TabPage,
+    groups: List<CoreGroup>,
+    mainGroup: CoreGroup?,
+    storedNodes: List<ProxyNode>,
+    delays: Map<String, Int>,
+    sourceByTag: Map<String, String>,
+    nodeByTag: Map<String, ProxyNode>,
+    liveSelectedByTag: Map<String, String>,
+    storedSelected: String?,
+    smartCurrentTag: String?,
+): TabComputed {
+    val currentTab = page.group
+    val isMainTab = page.isMain(mainGroup)
+    val isSmartTab = page.isSmart
+    val liveItems = currentTab?.items ?: emptyList()
+    val allItems = if (liveItems.isNotEmpty()) {
+        liveItems.map { item ->
+            NodeEntry(
+                tag = item.tag,
+                type = item.type,
+                delay = delays[item.tag] ?: item.urlTestDelay,
+                testedAt = item.urlTestTime,
+                source = sourceByTag[item.tag],
+                node = nodeByTag[item.tag],
+            )
+        }
+    } else {
+        val tags = ConfigBuilder.tagsFor(storedNodes)
+        storedNodes.zip(tags).map { (node, tag) ->
+            NodeEntry(
+                tag,
+                node.type.wire,
+                delays[tag] ?: 0,
+                source = sourceByTag[tag],
+                node = node,
+            )
+        }
+    }
+    val nodeItems = allItems.filterNot(::isGroupItem)
+    // group references ride at the list head — only on GROUP tabs, where
+    // they pick a nested sub-group inside the group (raw configs nest
+    // selectors). The MAIN tab's group cards are gone: pointing main at
+    // a urltest group is exactly what the ⚡ tab capsules already do
+    // (with real selected state), so the cards read as dead weight.
+    // The auto group reference is always skipped: the 自动 tab IS its switch.
+    val groupItems = if (isMainTab) {
+        emptyList()
+    } else {
+        allItems.filter(::isGroupItem).filterNot { it.tag == ConfigBuilder.AUTO_TAG }
+    }
+    // a group-tab test/ping covers only that group's nodes — its member
+    // tags that map into the stored pool (raw-config member names that
+    // don't map degrade to a whole-pool run)
+    val testScopeTags = if (isMainTab) {
+        null
+    } else {
+        currentTab?.items?.map { it.tag }
+            ?.filter { nodeByTag.containsKey(it) }
+            ?.takeIf { it.isNotEmpty() }
+    }
+    // smart mode is only ever visible in the STORED selection (the live
+    // group always names a concrete node) — it wins the highlight race;
+    // on the smart tab highlight the node the engine currently rides.
+    // Selection precedence: LIVE core state first (fresh truth), then the
+    // stored pick (instant feedback while the stopped core just baked it
+    // into the config), then the config's baked default. Static-first
+    // would shadow every runtime switch with a stale baked default.
+    val runtimeSelected: String? =
+        (liveSelectedByTag[currentTab?.tag] ?: currentTab?.selected)?.takeIf { it.isNotBlank() }
+    val mainRuntimeSelected: String? = when {
+        mainGroup == null -> null
+        else -> liveSelectedByTag[mainGroup.tag]
+            ?: storedSelected?.takeIf { it.isNotBlank() && it != ConfigBuilder.SMART_TAG }
+            ?: mainGroup.selected
+    }?.takeIf { it.isNotBlank() }
+    val selectedTag = when {
+        isSmartTab -> smartCurrentTag ?: ""
+        !isMainTab -> {
+            // main riding a concrete node that lives in THIS group (a
+            // manual pick made from the tab) wins the highlight;
+            // otherwise the group's own selection (auto pick / pinned node)
+            val mainSel = mainRuntimeSelected
+            if (mainSel != null && groups.none { it.tag == mainSel } &&
+                currentTab?.items?.any { it.tag == mainSel } == true
+            ) {
+                mainSel
+            } else {
+                runtimeSelected ?: ""
+            }
+        }
+        storedSelected == ConfigBuilder.SMART_TAG -> ConfigBuilder.SMART_TAG
+        else -> {
+            val sel = mainRuntimeSelected
+            // 选中项本身是个分组(auto / 机场 ♻️)时,高亮穿透到该分组
+            // 当前指向的节点 —— 点自动后主列表能看到实际出口
+            val through = if (sel != null && groups.any { it.tag == sel }) {
+                liveSelectedByTag[sel] ?: groups.find { it.tag == sel }?.selected
+            } else {
+                sel
+            }
+            through
+                ?: storedSelected.takeIf { !it.isNullOrBlank() }
+                ?: ConfigBuilder.AUTO_TAG
+        }
+    }
+    return TabComputed(
+        nodeItems = nodeItems,
+        groupItems = groupItems,
+        selectedTag = selectedTag,
+        testScopeTags = testScopeTags,
+    )
+}
+
+/** Search / bad-only filter + sort, identical rules on every page. */
+private fun filterSortNodes(
+    nodeItems: List<NodeEntry>,
+    query: String,
+    onlyBad: Boolean,
+    delays: Map<String, Int>,
+    sortMode: Int,
+): List<NodeEntry> {
+    val q = query.trim()
+    val filtered = nodeItems.filter { item ->
+        val d = delays[item.tag]?.takeIf { it > 0 } ?: item.delay
+        val isBad = d <= 0 || d >= 65000
+        if (onlyBad && !isBad) return@filter false
+        if (q.isEmpty()) return@filter true
+        val hay = buildString {
+            append(item.label)
+            append(' ')
+            append(item.tag)
+            append(' ')
+            append(item.type)
+            item.source?.let { append(' '); append(it) }
+            item.node?.type?.wire?.let { append(' '); append(it) }
+        }
+        hay.contains(q, ignoreCase = true)
+    }
+    return when (sortMode) {
+        1 -> filtered.sortedBy { it.tag.lowercase() }
+        else -> filtered.sortedBy { item ->
+            val d = delays[item.tag]?.takeIf { it > 0 } ?: item.delay
+            if (d > 0) d else Int.MAX_VALUE
+        }
+    }
+}
+
+/** Small spinning arc used by the 测速 glass button and the Ping chip. */
+@Composable
+private fun SpinnerArc(color: Color, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "spinArc")
+    val sweep by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            tween(900, easing = LinearEasing),
+        ),
+        label = "spinArcA",
+    )
+    Canvas(modifier = modifier.size(14.dp)) {
+        drawArc(
+            color = color,
+            startAngle = sweep,
+            sweepAngle = 270f,
+            useCenter = false,
+            style = Stroke(2.dp.toPx(), cap = StrokeCap.Round),
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -108,6 +330,7 @@ fun NodesPage(viewModel: AppViewModel) {
     }
     val delays by viewModel.delays.collectAsState()
     val testing by viewModel.testing.collectAsState()
+    val testProgress by viewModel.testProgress.collectAsState()
     val message by viewModel.message.collectAsState()
     val subscriptions by viewModel.subscriptions.collectAsState()
     val activeId by viewModel.activeSubscriptionId.collectAsState()
@@ -120,7 +343,7 @@ fun NodesPage(viewModel: AppViewModel) {
     var nodeQuery by rememberSaveable { mutableStateOf("") }
     var onlyBadNodes by rememberSaveable { mutableStateOf(false) }
     var detailItem by remember { mutableStateOf<NodeEntry?>(null) }
-    var pendingSelect by remember { mutableStateOf<NodeEntry?>(null) }
+    var detailPage by remember { mutableStateOf<TabPage?>(null) }
     // group tabs: live groups from the core (mihomo raw configs carry their
     // own proxy-groups; rewritten configs carry ours). null = main tab.
     var activeTab by rememberSaveable { mutableStateOf<String?>(null) }
@@ -136,11 +359,7 @@ fun NodesPage(viewModel: AppViewModel) {
         // selector so the page and dashboard still have a main tab
         ?: groups.firstOrNull { it.type.equals("selector", ignoreCase = true) }
         ?: groups.firstOrNull()
-    val currentTab: com.interstellar.proxy.core.CoreGroup? =
-        activeTab?.let { t -> groups.find { it.tag == t } } ?: mainGroup
-    val isMainTab = currentTab?.tag == mainGroup?.tag
-    val isSmartTab = virtualTabs && activeTab == ConfigBuilder.SMART_TAG
-    val tabSelectable = currentTab?.type?.equals("selector", ignoreCase = true) == true
+
     // the pool the generated config runs on: active sub, or the mix union
     val storedNodes = remember(subscriptions, activeId, mixEnabled, mixIds) {
         SubscriptionRepository.poolOf(subscriptions, activeId, mixEnabled, mixIds)
@@ -157,6 +376,10 @@ fun NodesPage(viewModel: AppViewModel) {
             }
             ConfigBuilder.tagsFor(storedNodes).zip(names).toMap()
         }
+    }
+    // tag → full node model, so cards and the detail sheet can show protocol info
+    val nodeByTag = remember(storedNodes) {
+        ConfigBuilder.tagsFor(storedNodes).zip(storedNodes).toMap()
     }
 
     // ── 节点级测速反馈:运行中卡片转圈,结果到达即显示毫秒 ──
@@ -190,6 +413,57 @@ fun NodesPage(viewModel: AppViewModel) {
         activeSub != null -> activeSub.name
         else -> null
     }
+
+    // ── 分组 tab: 虚拟 自动/智能 置前(仅程序生成配置),后跟真实分组 ──
+    val tabs = buildList {
+        if (virtualTabs) {
+            add(GroupTab(ConfigBuilder.AUTO_TAG, auto = true))
+            add(GroupTab(ConfigBuilder.SMART_TAG, auto = false))
+        }
+        groups.filterNot { virtualTabs && it.tag == ConfigBuilder.AUTO_TAG }.forEach {
+            add(GroupTab(it.tag, auto = it.type.equals("urltest", ignoreCase = true)))
+        }
+    }
+    val pages = remember(tabs, groups, mainGroup) {
+        if (tabs.isEmpty()) {
+            // no groups at all — a single page over the stored pool,
+            // mirroring the old currentTab == null fallback
+            listOf(TabPage(tag = mainGroup?.tag.orEmpty(), group = mainGroup, isSmart = false))
+        } else {
+            tabs.map { tab ->
+                TabPage(
+                    tag = tab.tag,
+                    group = if (tab.tag == ConfigBuilder.SMART_TAG) {
+                        mainGroup
+                    } else {
+                        groups.find { it.tag == tab.tag }
+                    },
+                    isSmart = tab.tag == ConfigBuilder.SMART_TAG,
+                )
+            }
+        }
+    }
+    val autoByTag = remember(tabs) { tabs.associate { it.tag to it.auto } }
+    val computedByTag = remember(
+        pages, groups, mainGroup, storedNodes, delays, sourceByTag, nodeByTag,
+        liveSelectedByTag, storedSelected, smartState,
+    ) {
+        pages.associate { page ->
+            page.tag to computeTab(
+                page = page,
+                groups = groups,
+                mainGroup = mainGroup,
+                storedNodes = storedNodes,
+                delays = delays,
+                sourceByTag = sourceByTag,
+                nodeByTag = nodeByTag,
+                liveSelectedByTag = liveSelectedByTag,
+                storedSelected = storedSelected,
+                smartCurrentTag = smartState.currentTag,
+            )
+        }
+    }
+
     ProgressiveTopChrome(
         topBar = {
             MxTopBar(
@@ -205,109 +479,11 @@ fun NodesPage(viewModel: AppViewModel) {
     ) {
         Spacer(Modifier.height(chromeContentTopClearance()))
 
-        val liveItems = remember(currentTab) {
-            currentTab?.items ?: emptyList()
-        }
-        // tag → full node model, so cards and the detail sheet can show protocol info
-        val nodeByTag = remember(storedNodes) {
-            ConfigBuilder.tagsFor(storedNodes).zip(storedNodes).toMap()
-        }
-        val allItems = remember(liveItems, storedNodes, delays, sourceByTag, nodeByTag) {
-            if (liveItems.isNotEmpty()) {
-                liveItems.map { item ->
-                    NodeEntry(
-                        tag = item.tag,
-                        type = item.type,
-                        delay = delays[item.tag] ?: item.urlTestDelay,
-                        testedAt = item.urlTestTime,
-                        source = sourceByTag[item.tag],
-                        node = nodeByTag[item.tag],
-                    )
-                }
-            } else {
-                val tags = ConfigBuilder.tagsFor(storedNodes)
-                storedNodes.zip(tags).map { (node, tag) ->
-                    NodeEntry(
-                        tag,
-                        node.type.wire,
-                        delays[tag] ?: 0,
-                        source = sourceByTag[tag],
-                        node = node,
-                    )
-                }
-            }
-        }
-        val nodeItems = remember(allItems) { allItems.filterNot(::isGroupItem) }
-        // group references ride at the list head — only on GROUP tabs, where
-        // they pick a nested sub-group inside the group (raw configs nest
-        // selectors). The MAIN tab's group cards are gone: pointing main at
-        // a urltest group is exactly what the ⚡ tab capsules already do
-        // (with real selected state), so the cards read as dead weight.
-        // The auto group reference is always skipped: the 自动 tab IS its switch.
-        val groupItems = remember(allItems, isMainTab) {
-            if (isMainTab) {
-                emptyList()
-            } else {
-                allItems.filter(::isGroupItem).filterNot { it.tag == ConfigBuilder.AUTO_TAG }
-            }
-        }
-        // a group-tab test/ping covers only that group's nodes — its member
-        // tags that map into the stored pool (raw-config member names that
-        // don't map degrade to a whole-pool run)
-        val testScopeTags = if (isMainTab) {
-            null
-        } else {
-            currentTab?.items?.map { it.tag }
-                ?.filter { nodeByTag.containsKey(it) }
-                ?.takeIf { it.isNotEmpty() }
-        }
-        // smart mode is only ever visible in the STORED selection (the live
-        // group always names a concrete node) — it wins the highlight race;
-        // on the smart tab highlight the node the engine currently rides.
-        // Selection precedence: LIVE core state first (fresh truth), then the
-        // stored pick (instant feedback while the stopped core just baked it
-        // into the config), then the config's baked default. Static-first
-        // would shadow every runtime switch with a stale baked default.
-        val runtimeSelected: String? =
-            (liveSelectedByTag[currentTab?.tag] ?: currentTab?.selected)?.takeIf { it.isNotBlank() }
-        val mainRuntimeSelected: String? = when {
-            mainGroup == null -> null
-            else -> liveSelectedByTag[mainGroup.tag]
-                ?: storedSelected?.takeIf { it.isNotBlank() && it != ConfigBuilder.SMART_TAG }
-                ?: mainGroup.selected
-        }?.takeIf { it.isNotBlank() }
-        val selectedTag = when {
-            isSmartTab -> smartState.currentTag ?: ""
-            !isMainTab -> {
-                // main riding a concrete node that lives in THIS group (a
-                // manual pick made from the tab) wins the highlight;
-                // otherwise the group's own selection (auto pick / pinned node)
-                val mainSel = mainRuntimeSelected
-                if (mainSel != null && groups.none { it.tag == mainSel } &&
-                    currentTab?.items?.any { it.tag == mainSel } == true
-                ) {
-                    mainSel
-                } else {
-                    runtimeSelected ?: ""
-                }
-            }
-            storedSelected == ConfigBuilder.SMART_TAG -> ConfigBuilder.SMART_TAG
-            else -> {
-                val sel = mainRuntimeSelected
-                // 选中项本身是个分组(auto / 机场 ♻️)时,高亮穿透到该分组
-                // 当前指向的节点 —— 点自动后主列表能看到实际出口
-                val through = if (sel != null && groups.any { it.tag == sel }) {
-                    liveSelectedByTag[sel] ?: groups.find { it.tag == sel }?.selected
-                } else {
-                    sel
-                }
-                through
-                    ?: storedSelected.takeIf { it.isNotBlank() }
-                    ?: ConfigBuilder.AUTO_TAG
-            }
-        }
+        val initialPageIndex = pages.indexOfFirst { it.tag == (activeTab ?: mainGroup?.tag) }
+            .let { if (it < 0) 0 else it }
+        val initialComputed = computedByTag[pages[initialPageIndex].tag]
 
-        if (nodeItems.isEmpty()) {
+        if (initialComputed == null || initialComputed.nodeItems.isEmpty()) {
             EmptyHint(
                 text = if (mixEnabled) {
                     stringResource(R.string.nodes_empty_mix)
@@ -322,421 +498,460 @@ fun NodesPage(viewModel: AppViewModel) {
 
         // 分流规则总开关已收拢到设置「分流」区块，本页只负责选节点。
 
-        // ── 分组 tab: 虚拟 自动/智能 置前(仅程序生成配置),后跟真实分组 ──
-        val tabs = buildList {
-            if (virtualTabs) {
-                add(GroupTab(ConfigBuilder.AUTO_TAG, auto = true))
-                add(GroupTab(ConfigBuilder.SMART_TAG, auto = false))
-            }
-            groups.filterNot { virtualTabs && it.tag == ConfigBuilder.AUTO_TAG }.forEach {
-                add(GroupTab(it.tag, auto = it.type.equals("urltest", ignoreCase = true)))
-            }
-        }
-        if (tabs.size > 1) {
-            var groupsExpanded by remember {
-                mutableStateOf(Settings.nodesGroupsExpanded)
-            }
-            val selectedTag = activeTab ?: mainGroup?.tag
-            MxCollapseCard(
-                title = stringResource(R.string.nodes_groups_title),
-                summary = localizedGroupName(selectedTag.orEmpty()),
-                expanded = groupsExpanded,
-                onToggle = {
-                    groupsExpanded = !groupsExpanded
-                    Settings.nodesGroupsExpanded = groupsExpanded
-                },
-                modifier = Modifier.padding(bottom = 10.dp),
-            ) {
-                GroupTabRow(
-                    tabs = tabs,
-                    selectedTag = selectedTag,
-                    onSelect = { tag ->
-                        when {
-                            tag == ConfigBuilder.SMART_TAG -> {
-                                activeTab = ConfigBuilder.SMART_TAG
-                                // tapping the smart tab engages the engine (a node
-                                // pick inside exits it, mirroring the old card)
-                                viewModel.selectSmartMode()
-                            }
+        // tab 集变化(切订阅/切配置)时整块重建:分页状态、每页列表
+        // 状态都按新 tab 集重新起,避免页数变化后索引错位。
+        key(pages.joinToString("|") { it.tag }) {
+            val scope = rememberCoroutineScope()
+            val pagerState = rememberPagerState(initialPage = initialPageIndex) { pages.size }
+            val listStates = remember { pages.associate { it.tag to LazyListState() } }
+            val gridStates = remember { pages.associate { it.tag to LazyGridState() } }
+            val capsuleState = rememberLazyListState()
+            val currentPage = pages.getOrNull(pagerState.currentPage) ?: pages.first()
+            val currentComputed = computedByTag[currentPage.tag] ?: initialComputed
 
-                            else -> {
-                                activeTab = if (tag == mainGroup?.tag) null else tag
-                                // tapping a urltest group tab (自动 / airport ♻️)
-                                // that the main selector carries = switch onto it
-                                val tapped = groups.find { it.tag == tag }
-                                val main = mainGroup
-                                if (tapped != null && main != null &&
-                                    tapped.type.equals("urltest", ignoreCase = true) &&
-                                    main.items.any { it.tag == tag } &&
-                                    main.selected != tag
-                                ) {
-                                    viewModel.selectNode(main.tag, tag)
+            // 落位语义与旧胶囊点选一致:智能页 engages 引擎;落到
+            // urltest 分组页且主选择器带着它 = 切过去。首次落位
+            // (含恢复保存的 tab)只镜像 activeTab、不触发动作。
+            LaunchedEffect(pagerState) {
+                var firstSettle = true
+                snapshotFlow { pagerState.settledPage }.collect { idx ->
+                    val page = pages.getOrNull(idx) ?: return@collect
+                    activeTab = if (page.tag == mainGroup?.tag) null else page.tag
+                    if (firstSettle) {
+                        firstSettle = false
+                        return@collect
+                    }
+                    if (page.isSmart) {
+                        viewModel.selectSmartMode()
+                    } else {
+                        val g = page.group
+                        val main = mainGroup
+                        if (g != null && main != null &&
+                            g.type.equals("urltest", ignoreCase = true) &&
+                            main.items.any { it.tag == g.tag } &&
+                            main.selected != g.tag
+                        ) {
+                            viewModel.selectNode(main.tag, g.tag)
+                        }
+                    }
+                }
+            }
+            // 胶囊行跟随当前页,选中胶囊自动滚到可见
+            LaunchedEffect(pagerState.currentPage) {
+                if (pages.size > 1) {
+                    capsuleState.animateScrollToItem(pagerState.currentPage)
+                }
+            }
+
+            val openGroupPage: (String) -> Unit = { tag ->
+                val idx = pages.indexOfFirst { it.tag == tag }
+                if (idx >= 0) {
+                    scope.launch { pagerState.animateScrollToPage(idx) }
+                }
+            }
+
+            // 点节点:普通节点打开只读详情;分组/智能仍直接选用。
+            // 长按普通节点也可快速选用。逻辑与旧单 tab 版一致,
+            // 只是 currentTab 换成条目所在页。
+            val selectNodeEntry: (NodeEntry, TabPage) -> Unit = { item, page ->
+                val tabSelectable =
+                    page.group?.type?.equals("selector", ignoreCase = true) == true
+                when {
+                    item.tag == ConfigBuilder.SMART_TAG -> viewModel.selectSmartMode()
+                    isGroupItem(item) -> if (page.isMain(mainGroup) || tabSelectable) {
+                        viewModel.selectNode(page.group?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
+                    } else if (groups.any { it.tag == item.tag }) {
+                        openGroupPage(item.tag)
+                    } else {
+                        Unit
+                    }
+                    !page.isMain(mainGroup) -> {
+                        val tab = page.group
+                        if (tab != null && tabSelectable &&
+                            mainGroup?.items?.any { it.tag == item.tag } != true
+                        ) {
+                            viewModel.selectNodeViaGroup(tab.tag, item.tag)
+                        } else {
+                            viewModel.selectNode(mainGroup?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
+                        }
+                    }
+                    else -> viewModel.selectNode(page.group?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
+                }
+            }
+            val onNodeTap: (NodeEntry, TabPage) -> Unit = { item, page ->
+                if (item.tag == ConfigBuilder.SMART_TAG || isGroupItem(item)) {
+                    selectNodeEntry(item, page)
+                } else {
+                    detailItem = item
+                    detailPage = page
+                }
+            }
+            val onNodeLongPress: (NodeEntry, TabPage) -> Unit = { item, page ->
+                if (!isGroupItem(item) && item.tag != ConfigBuilder.SMART_TAG) {
+                    selectNodeEntry(item, page)
+                }
+            }
+
+            // ── 吸顶搜索行:搜索框 + 测速/视图两个玻璃圆钮,滚动时常驻 ──
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+            ) {
+                // 填充圆角搜索条:与分组卡 / 下方芯片同系,避免 MxTextField 厚描边
+                val searchShape = RoundedCornerShape(MxInnerRadius)
+                BasicTextField(
+                    value = nodeQuery,
+                    onValueChange = { nodeQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(searchShape)
+                        .background(MiuixTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 12.dp),
+                    decorationBox = { inner ->
+                        Box(
+                            contentAlignment = Alignment.CenterStart,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            if (nodeQuery.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.nodes_search_hint),
+                                    color = colors.textTertiary,
+                                    fontSize = 14.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                val testActive = testing || testProgress != null
+                if (testActive) {
+                    LiquidGlassSurface(
+                        modifier = Modifier.size(40.dp),
+                        shape = CircleShape,
+                    ) {
+                        SpinnerArc(
+                            color = colors.primary,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                    }
+                } else {
+                    LiquidGlassIconButton(
+                        icon = Icons.Filled.Speed,
+                        contentDescription = stringResource(R.string.nodes_url_test),
+                        onClick = {
+                            if (!testRunning) {
+                                preRunDelays = delays
+                                pendingTags = currentComputed.nodeItems.map { it.tag }.toSet()
+                            }
+                            // group page → its own group; main page → whole pool
+                            viewModel.urlTest(
+                                if (currentPage.isMain(mainGroup)) null else currentPage.group?.tag,
+                                currentComputed.testScopeTags,
+                            )
+                        },
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                LiquidGlassIconButton(
+                    icon = if (gridView) Icons.Filled.ViewAgenda else Icons.Filled.GridView,
+                    contentDescription = if (gridView) {
+                        stringResource(R.string.nodes_view_list)
+                    } else {
+                        stringResource(R.string.nodes_view_grid)
+                    },
+                    onClick = { viewModel.setNodesGridView(!gridView) },
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                )
+            }
+
+            // ── 可折叠头部:分组胶囊行 + 工具行(仅坏节点/排序/Ping)。
+            // 当前页列表滚下去时整体折走,只留上面的吸顶搜索行;
+            // 回到顶/切到未滚的页时展开。高度动画驱动,内容按
+            // 自然高度实测,避免写死高度与胶囊换行数耦合。
+            val headerCollapsed by remember(pagerState, listStates, gridStates, gridView) {
+                derivedStateOf {
+                    val page = pages.getOrNull(pagerState.currentPage)
+                        ?: return@derivedStateOf false
+                    if (gridView) {
+                        val st = gridStates[page.tag] ?: return@derivedStateOf false
+                        st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 48
+                    } else {
+                        val st = listStates[page.tag] ?: return@derivedStateOf false
+                        st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 48
+                    }
+                }
+            }
+            val density = LocalDensity.current
+            var headerFullPx by remember {
+                mutableIntStateOf(with(density) { 110.dp.roundToPx() })
+            }
+            val headerHeight by animateDpAsState(
+                targetValue = if (headerCollapsed) {
+                    0.dp
+                } else {
+                    with(density) { headerFullPx.toDp() }
+                },
+                animationSpec = tween(durationMillis = 240),
+                label = "nodesHeaderHeight",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(headerHeight)
+                    .clipToBounds(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(Alignment.Top, unbounded = true)
+                        .onSizeChanged { if (it.height > 0) headerFullPx = it.height },
+                ) {
+                    if (pages.size > 1) {
+                        GroupCapsuleRow(
+                            pages = pages,
+                            autoByTag = autoByTag,
+                            selectedIndex = pagerState.currentPage,
+                            state = capsuleState,
+                            onSelect = { idx ->
+                                scope.launch { pagerState.animateScrollToPage(idx) }
+                            },
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val badSelected = onlyBadNodes
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(MxInnerRadius))
+                                .background(
+                                    if (badSelected) {
+                                        colors.primaryMuted
+                                    } else {
+                                        MiuixTheme.colorScheme.surfaceContainer
+                                    },
+                                )
+                                .clickable { onlyBadNodes = !onlyBadNodes }
+                                .padding(horizontal = 12.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.nodes_filter_bad_only),
+                                color = if (badSelected) colors.primary else colors.textSecondary,
+                                fontSize = 14.sp,
+                                fontWeight = if (badSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                maxLines = 1,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        MxSegmented(
+                            items = listOf(
+                                stringResource(R.string.nodes_sort_delay),
+                                stringResource(R.string.nodes_sort_name),
+                            ),
+                            selected = sortMode,
+                            onSelect = { sortMode = it },
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        // 直连 TCP Ping:不依赖内核,即时并发,结果流式回填
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(MxInnerRadius))
+                                .background(
+                                    if (pingRunning) {
+                                        colors.primaryMuted
+                                    } else {
+                                        MiuixTheme.colorScheme.surfaceContainer
+                                    },
+                                )
+                                .clickable {
+                                    if (!testRunning) {
+                                        preRunDelays = delays
+                                        pendingTags = currentComputed.nodeItems.map { it.tag }.toSet()
+                                    }
+                                    viewModel.tcpPingPool(currentComputed.testScopeTags)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                        ) {
+                            if (pingRunning) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    SpinnerArc(color = colors.accent)
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        stringResource(R.string.nodes_ping_running),
+                                        color = colors.accent,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    "Ping",
+                                    color = colors.accent,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
+
+            // 状态不设横幅:插入/移除文字行会把列表挤跑。当前自动/智能/组
+            // 选择一律用高亮表达 —— 选中胶囊、当前节点卡片、组引用卡片。
+            message?.let {
+                Text(
+                    it,
+                    color = colors.warning,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+
+            // ── 分组分页:左右横滑切组,竖滚是当前组列表 ──
+            HorizontalPager(
+                state = pagerState,
+                beyondBoundsPageCount = 1,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) { pageIdx ->
+                val page = pages[pageIdx]
+                val computed = computedByTag[page.tag]
+                if (computed == null || computed.nodeItems.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(top = 60.dp),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Text(
+                            stringResource(R.string.nodes_empty_no_nodes),
+                            color = colors.textTertiary,
+                            fontSize = 13.sp,
+                        )
+                    }
+                } else {
+                    val displayed = remember(computed, nodeQuery, onlyBadNodes, delays, sortMode) {
+                        val sorted = filterSortNodes(
+                            computed.nodeItems, nodeQuery, onlyBadNodes, delays, sortMode,
+                        )
+                        // 组引用卡片置顶,后跟按序节点;搜索时隐藏组引用以免干扰
+                        if (nodeQuery.isBlank() && !onlyBadNodes) {
+                            computed.groupItems + sorted
+                        } else {
+                            sorted
+                        }
+                    }
+                    when {
+                        displayed.isEmpty() -> Text(
+                            stringResource(R.string.nodes_search_empty),
+                            color = colors.textTertiary,
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp),
+                        )
+
+                        gridView -> BoxWithConstraints(
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            // adaptive by width, capped at 3 columns per row
+                            val columns = ((maxWidth / 148.dp).toInt() + 1).coerceIn(1, 3)
+                            LazyVerticalGrid(
+                                state = gridStates.getValue(page.tag),
+                                columns = GridCells.Fixed(columns),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                items(displayed, key = { it.tag }) { item ->
+                                    Box(
+                                        modifier = Modifier.alpha(
+                                            if (item.tag == ConfigBuilder.SMART_TAG &&
+                                                computed.selectedTag != ConfigBuilder.SMART_TAG
+                                            ) {
+                                                0.6f
+                                            } else {
+                                                1f
+                                            },
+                                        ),
+                                    ) {
+                                        NodeGridCell(
+                                            item = item,
+                                            delay = delays[item.tag] ?: item.delay,
+                                            selected = item.tag == computed.selectedTag,
+                                            pending = item.tag in pendingTags,
+                                            onClick = { onNodeTap(item, page) },
+                                            onLongPress = { onNodeLongPress(item, page) },
+                                        )
+                                    }
                                 }
                             }
                         }
+
+                        else -> LazyColumn(
+                            state = listStates.getValue(page.tag),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(displayed, key = { it.tag }) { item ->
+                                Box(
+                                    modifier = Modifier.alpha(
+                                        if (item.tag == ConfigBuilder.SMART_TAG &&
+                                            computed.selectedTag != ConfigBuilder.SMART_TAG
+                                        ) {
+                                            0.6f
+                                        } else {
+                                            1f
+                                        },
+                                    ),
+                                ) {
+                                    NodeRow(
+                                        item = item,
+                                        delay = delays[item.tag] ?: item.delay,
+                                        selected = item.tag == computed.selectedTag,
+                                        pending = item.tag in pendingTags,
+                                        onClick = { onNodeTap(item, page) },
+                                        onLongPress = { onNodeLongPress(item, page) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            detailItem?.let { item ->
+                NodeDetailSheet(
+                    item = item,
+                    onDismiss = { detailItem = null },
+                    onSelect = {
+                        detailPage?.let { selectNodeEntry(item, it) }
+                        detailItem = null
                     },
-                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                 )
             }
-        }
-
-        // 状态不设横幅:插入/移除文字行会把列表挤跑。当前自动/智能/组
-        // 选择一律用高亮表达 —— 选中 tab、当前节点卡片、主 tab 组引用卡片。
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-        ) {
-            // 填充圆角搜索条：与分组卡 / 下方芯片同系，避免 MxTextField 厚描边
-            val searchShape = RoundedCornerShape(MxInnerRadius)
-            BasicTextField(
-                value = nodeQuery,
-                onValueChange = { nodeQuery = it },
-                singleLine = true,
-                textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
-                modifier = Modifier
-                    .weight(1f)
-                    .height(40.dp)
-                    .clip(searchShape)
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
-                    .padding(horizontal = 12.dp),
-                decorationBox = { inner ->
-                    Box(
-                        contentAlignment = Alignment.CenterStart,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        if (nodeQuery.isEmpty()) {
-                            Text(
-                                stringResource(R.string.nodes_search_hint),
-                                color = colors.textTertiary,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
-            Spacer(Modifier.width(8.dp))
-            val badSelected = onlyBadNodes
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(MxInnerRadius))
-                    .background(if (badSelected) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
-                    .clickable { onlyBadNodes = !onlyBadNodes }
-                    .padding(horizontal = 12.dp),
-            ) {
-                Text(
-                    stringResource(R.string.nodes_filter_bad_only),
-                    color = if (badSelected) colors.primary else colors.textSecondary,
-                    fontSize = 14.sp,
-                    fontWeight = if (badSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                )
-            }
-        }
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 2.dp),
-        ) {
-            MxSegmented(
-                items = listOf(
-                    stringResource(R.string.nodes_sort_delay),
-                    stringResource(R.string.nodes_sort_name),
-                ),
-                selected = sortMode,
-                onSelect = { sortMode = it },
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(MxInnerRadius))
-                    .background(if (gridView) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
-                    .clickable { viewModel.setNodesGridView(!gridView) },
-            ) {
-                Icon(
-                    imageVector = if (gridView) Icons.Filled.ViewAgenda else Icons.Filled.GridView,
-                    contentDescription = if (gridView) stringResource(R.string.nodes_view_list) else stringResource(R.string.nodes_view_grid),
-                    tint = if (gridView) colors.primary else colors.text,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            val testProgress by viewModel.testProgress.collectAsState()
-            val testActive = testing || testProgress != null
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(MxInnerRadius))
-                    .background(colors.primaryMuted)
-                    .clickable {
-                        if (!testRunning) {
-                            preRunDelays = delays
-                            pendingTags = nodeItems.map { it.tag }.toSet()
-                        }
-                        // group tab → its own group; main tab → whole pool
-                        viewModel.urlTest(if (isMainTab) null else currentTab?.tag, testScopeTags)
-                    }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-            ) {
-                if (testActive) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "spin")
-                        val sweep by transition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                androidx.compose.animation.core.tween(
-                                    900,
-                                    easing = androidx.compose.animation.core.LinearEasing,
-                                ),
-                            ),
-                            label = "spinA",
-                        )
-                        androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
-                            drawArc(
-                                color = colors.primary,
-                                startAngle = sweep,
-                                sweepAngle = 270f,
-                                useCenter = false,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    2.dp.toPx(),
-                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                                ),
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.nodes_url_testing),
-                            color = colors.primary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                } else {
-                    Text(stringResource(R.string.nodes_url_test), color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            // 直连 TCP Ping：不依赖内核，即时并发，结果流式回填
-            val pinging by viewModel.pinging.collectAsState()
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(MxInnerRadius))
-                    .background(if (pinging) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
-                    .clickable {
-                        if (!testRunning) {
-                            preRunDelays = delays
-                            pendingTags = nodeItems.map { it.tag }.toSet()
-                        }
-                        viewModel.tcpPingPool(testScopeTags)
-                    }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-            ) {
-                if (pinging) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "spinP")
-                        val sweep by transition.animateFloat(
-                            initialValue = 0f,
-                            targetValue = 360f,
-                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                androidx.compose.animation.core.tween(
-                                    900,
-                                    easing = androidx.compose.animation.core.LinearEasing,
-                                ),
-                            ),
-                            label = "spinPA",
-                        )
-                        androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
-                            drawArc(
-                                color = colors.accent,
-                                startAngle = sweep,
-                                sweepAngle = 270f,
-                                useCenter = false,
-                                style = androidx.compose.ui.graphics.drawscope.Stroke(
-                                    2.dp.toPx(),
-                                    cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                                ),
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.nodes_ping_running),
-                            color = colors.accent,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                } else {
-                    Text("Ping", color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-
-        message?.let {
-            Text(
-                it,
-                color = colors.warning,
-                fontSize = 12.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = 6.dp),
-            )
-        }
-
-        val filteredNodes = remember(nodeItems, nodeQuery, onlyBadNodes, delays) {
-            val q = nodeQuery.trim()
-            nodeItems.filter { item ->
-                val d = delays[item.tag]?.takeIf { it > 0 } ?: item.delay
-                val isBad = d <= 0 || d >= 65000
-                if (onlyBadNodes && !isBad) return@filter false
-                if (q.isEmpty()) return@filter true
-                val hay = buildString {
-                    append(item.label)
-                    append(' ')
-                    append(item.tag)
-                    append(' ')
-                    append(item.type)
-                    item.source?.let { append(' '); append(it) }
-                    item.node?.type?.wire?.let { append(' '); append(it) }
-                }
-                hay.contains(q, ignoreCase = true)
-            }
-        }
-        val sorted = remember(filteredNodes, sortMode, delays) {
-            when (sortMode) {
-                1 -> filteredNodes.sortedBy { it.tag.lowercase() }
-                else -> filteredNodes.sortedBy { item ->
-                    val d = delays[item.tag]?.takeIf { it > 0 } ?: item.delay
-                    if (d > 0) d else Int.MAX_VALUE
-                }
-            }
-        }
-        // 组引用卡片置顶,后跟按序节点；搜索时隐藏组引用以免干扰
-        val displayed = if (nodeQuery.isBlank() && !onlyBadNodes) groupItems + sorted else sorted
-        val nodeCtx = androidx.compose.ui.platform.LocalContext.current
-        val selectNodeEntry: (NodeEntry) -> Unit = { item ->
-            when {
-                item.tag == ConfigBuilder.SMART_TAG -> viewModel.selectSmartMode()
-                isGroupItem(item) -> if (isMainTab || tabSelectable) {
-                    viewModel.selectNode(currentTab?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
-                } else if (groups.any { it.tag == item.tag }) {
-                    activeTab = item.tag
-                } else {
-                    Unit
-                }
-                !isMainTab -> {
-                    val tab = currentTab
-                    if (tab != null && tabSelectable &&
-                        mainGroup?.items?.any { it.tag == item.tag } != true
-                    ) {
-                        viewModel.selectNodeViaGroup(tab.tag, item.tag)
-                    } else {
-                        viewModel.selectNode(mainGroup?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
-                    }
-                }
-                else -> viewModel.selectNode(currentTab?.tag ?: ConfigBuilder.GROUP_TAG, item.tag)
-            }
-        }
-        // 点节点：普通节点打开只读详情；分组/智能仍直接选用。长按普通节点也可快速选用。
-        val onNodeTap: (NodeEntry) -> Unit = { item ->
-            if (item.tag == ConfigBuilder.SMART_TAG || isGroupItem(item)) {
-                selectNodeEntry(item)
-            } else {
-                detailItem = item
-            }
-        }
-        val onNodeLongPress: (NodeEntry) -> Unit = { item ->
-            if (!isGroupItem(item) && item.tag != ConfigBuilder.SMART_TAG) {
-                selectNodeEntry(item)
-            }
-        }
-
-        if (displayed.isEmpty() && (nodeQuery.isNotBlank() || onlyBadNodes)) {
-            Text(
-                stringResource(R.string.nodes_search_empty),
-                color = colors.textTertiary,
-                fontSize = 13.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 24.dp),
-            )
-        } else if (gridView) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
-                // adaptive by width, capped at 3 columns per row
-                val columns = ((maxWidth / 148.dp).toInt() + 1).coerceIn(1, 3)
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                items(displayed, key = { it.tag }) { item ->
-                    androidx.compose.foundation.layout.Box(
-                        modifier = Modifier.alpha(if (item.tag == ConfigBuilder.SMART_TAG && selectedTag != ConfigBuilder.SMART_TAG) 0.6f else 1f),
-                    ) {
-                        NodeGridCell(
-                            item = item,
-                            delay = delays[item.tag] ?: item.delay,
-                            selected = item.tag == selectedTag,
-                            pending = item.tag in pendingTags,
-                            onClick = { onNodeTap(item) },
-                            onLongPress = { onNodeLongPress(item) },
-                        )
-                    }
-                }
-                }
-            }
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
-                items(displayed, key = { it.tag }) { item ->
-                    Box(
-                        modifier = Modifier.alpha(if (item.tag == ConfigBuilder.SMART_TAG && selectedTag != ConfigBuilder.SMART_TAG) 0.6f else 1f),
-                    ) {
-                        NodeRow(
-                            item = item,
-                            delay = delays[item.tag] ?: item.delay,
-                            selected = item.tag == selectedTag,
-                            pending = item.tag in pendingTags,
-                            onClick = { onNodeTap(item) },
-                            onLongPress = { onNodeLongPress(item) },
-                        )
-                    }
-                }
-            }
-        }
-
-        detailItem?.let { item ->
-            NodeDetailSheet(
-                item = item,
-                onDismiss = { detailItem = null },
-                onSelect = {
-                    selectNodeEntry(item)
-                    detailItem = null
-                },
-            )
         }
     }
     } // ProgressiveTopChrome
@@ -1192,48 +1407,59 @@ fun EmptyHint(text: String) {
     }
 }
 
+
 /** One tab chip: a real core group, or a virtual 自动/智能 entry. */
 private data class GroupTab(val tag: String, val auto: Boolean)
 
-/** Wrapping group tabs (airport configs carry a dozen+ groups). */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * 分组胶囊行(单行横滑):与分页一一对应,选中态跟随当前页,
+ * 胶囊行自身可横滑,选中胶囊由调用方自动滚到可见。
+ */
 @Composable
-private fun GroupTabRow(
-    tabs: List<GroupTab>,
-    selectedTag: String?,
-    onSelect: (String) -> Unit,
+private fun GroupCapsuleRow(
+    pages: List<TabPage>,
+    autoByTag: Map<String, Boolean>,
+    selectedIndex: Int,
+    state: LazyListState,
+    onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalInterstellarColors.current
-    androidx.compose.foundation.layout.FlowRow(
+    LazyRow(
+        state = state,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        tabs.forEach { tab ->
-            val selected = tab.tag == selectedTag
+        itemsIndexed(pages, key = { _, page -> page.tag }) { idx, page ->
+            val selected = idx == selectedIndex
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (selected) colors.primaryMuted else MiuixTheme.colorScheme.surfaceContainer)
+                    .background(
+                        if (selected) {
+                            colors.primaryMuted
+                        } else {
+                            MiuixTheme.colorScheme.surfaceContainer
+                        },
+                    )
                     .border(
                         1.dp,
                         if (selected) colors.primaryBorder else colors.border,
                         RoundedCornerShape(50),
                     )
-                    .clickable { onSelect(tab.tag) }
+                    .clickable { onSelect(idx) }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Text(
                     // functional group tag — localize for display only
-                    localizedGroupName(tab.tag),
+                    localizedGroupName(page.tag),
                     color = if (selected) colors.primary else colors.textSecondary,
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                 )
-                if (tab.auto) {
+                if (autoByTag[page.tag] == true) {
                     Spacer(Modifier.width(5.dp))
                     Text(
                         "⚡",
