@@ -30,9 +30,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 衰减尾长度：模糊带在标题区以下再延伸这么多，衰减摊长、下缘强度归零且斜率已平缓（§6.6）。 */
-private val TOP_BLUR_TAIL = 56.dp
-
 /**
  * 可滚动页顶栏渐进模糊（规范 §6.6 / §1）。
  *
@@ -41,16 +38,18 @@ private val TOP_BLUR_TAIL = 56.dp
  *
  * - [content] 接收带 [hazeSource] 的 Modifier，应包住可滚实色内容；
  * - 顶栏区对下层做垂直渐变模糊 + 表面色 tint，不是玻璃层；
- * - 单层单渐变：总带高 = 状态栏 + 标题区（实测）+ [TOP_BLUR_TAIL]
- *   衰减尾，单个 hazeEffect 在整段内一条渐变 1→0 走完，无接缝、
- *   无折点。衰减摊在约 150dp+ 的总长里，带下缘强度为 0 且到达
- *   下缘时斜率已平缓，横过雷达图这类内容时看不出分界线。
- *   历史教训：0.5.20 单段线性压缩在标题带内、收尾落在副标题下方
- *   横切内容（太陡 + tint 太重）；0.5.21 改两段分段（带内 1→0.18
- *   + 28dp 尾 0.18→0），接缝处两段斜率突变形成折点、又被看成
- *   一条线（真机反馈「还是这样」）——分段结构本身就是线源，故
- *   本版废弃分段、改回单层但把衰减摊长；
- * - tint 0.40（旧 0.62 的乳白洗感会让带缘显形），blurRadius 24dp 不变；
+ * - 单层单渐变：总带高 = 状态栏 + 标题区（实测），**不另加衰减尾**，
+ *   单个 hazeEffect 在带内一条渐变 1→0 走完、带外为零，无接缝、
+ *   无折点，静止时第一张卡结构性地不被罩。历史教训：0.5.20 单段
+ *   线性压缩在标题带内、收尾落在副标题下方横切内容（太陡 + tint
+ *   太重）；0.5.21 改两段分段（带内 1→0.18 + 28dp 尾 0.18→0），
+ *   接缝处两段斜率突变形成折点、又被看成一条线（真机反馈「还是
+ *   这样」）——分段结构本身就是线源；0.5.22 改单层 56dp 长尾摊平
+ *   斜率，但真机反馈长尾把雾面压进首屏第一张卡上部（「已连接」
+ *   行发糊）；0.5.28 按小乐定死的标准收口为零尾：带高就等于顶栏
+ *   自身高度，衰减在带内走完，滚动时内容钻进带内再糊属正常行为；
+ * - tint 0.32（由 0.40 降一档，减雾面洗感；旧 0.62 更甚），
+ *   blurRadius 24dp 不变；
  * - 顶栏动作钮仍由调用方放在 [topBar] 里（独立非采样磨砂钮），
  *   画在模糊带之上保持锐利、不进模糊源。
  */
@@ -62,7 +61,7 @@ fun ProgressiveTopChrome(
 ) {
     val hazeState = rememberHazeState()
     val scheme = MiuixTheme.colorScheme
-    val tint = scheme.surface.copy(alpha = 0.40f)
+    val tint = scheme.surface.copy(alpha = 0.32f)
     val style = HazeStyle(
         backgroundColor = scheme.surface.copy(alpha = 0f),
         tints = listOf(HazeTint(tint)),
@@ -86,7 +85,7 @@ fun ProgressiveTopChrome(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .zIndex(2f)
-                .height(with(density) { chromeHeightPx.toDp() } + TOP_BLUR_TAIL)
+                .height(with(density) { chromeHeightPx.toDp() })
                 .hazeEffect(state = hazeState, style = style) {
                     progressive = HazeProgressive.verticalGradient(
                         startIntensity = 1f,

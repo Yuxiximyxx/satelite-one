@@ -202,7 +202,6 @@ fun SettingsPage(
         // ---- 外观 ----
         PrefSectionLabel(stringResource(R.string.settings_section_appearance))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            var heroStyle by remember { mutableStateOf(Settings.heroStyle) }
             PrefSegRow(
                 title = stringResource(R.string.settings_theme_title),
                 help = stringResource(R.string.settings_theme_desc),
@@ -217,19 +216,6 @@ fun SettingsPage(
                     themeMode = mode
                     Settings.themeMode = mode
                     onThemeChanged?.invoke()
-                },
-            )
-            PrefSegRow(
-                title = stringResource(R.string.settings_hero_style_title),
-                help = stringResource(R.string.settings_hero_style_desc),
-                items = listOf(
-                    stringResource(R.string.settings_hero_smiley),
-                    stringResource(R.string.settings_hero_orbit),
-                ),
-                selected = if (heroStyle == "orbit") 1 else 0,
-                onSelect = { index ->
-                    heroStyle = if (index == 1) "orbit" else "smiley"
-                    Settings.heroStyle = heroStyle
                 },
             )
             PrefSwatchRow(
