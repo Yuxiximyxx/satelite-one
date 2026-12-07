@@ -92,7 +92,7 @@ fun setLanguageChangedListener(listener: () -> Unit) {
     onLanguageChanged = listener
 }
 
-enum class SettingsSubPage { Settings, About, PerApp, Connections, Logs, Rules, Dns, Proxy }
+enum class SettingsSubPage { Settings, About, PerApp, Connections, Logs, Rules, Dns, Proxy, Appearance, ConnectionCore, DataBackup, SecurityLock, Advanced }
 
 /** Bottom-dock root tabs (satelite's navbar, phone layout). */
 enum class MainTab { Home, Nodes, Subscriptions, Settings }
@@ -108,6 +108,11 @@ fun settingsSubPageTitle(page: SettingsSubPage): String = when (page) {
     SettingsSubPage.Rules -> stringResource(R.string.settings_subpage_rules)
     SettingsSubPage.Dns -> stringResource(R.string.settings_subpage_dns)
     SettingsSubPage.Proxy -> stringResource(R.string.settings_subpage_proxy)
+    SettingsSubPage.Appearance -> stringResource(R.string.settings_section_appearance)
+    SettingsSubPage.ConnectionCore -> stringResource(R.string.settings_cat_connection_core)
+    SettingsSubPage.DataBackup -> stringResource(R.string.settings_cat_data_backup)
+    SettingsSubPage.SecurityLock -> stringResource(R.string.settings_cat_security_lock)
+    SettingsSubPage.Advanced -> stringResource(R.string.settings_cat_advanced)
 }
 
 private fun isIgnoringBatteryOptimizations(context: android.content.Context): Boolean =
@@ -115,9 +120,9 @@ private fun isIgnoringBatteryOptimizations(context: android.content.Context): Bo
         ?.isIgnoringBatteryOptimizations(context.packageName) ?: false
 
 /**
- * Settings per the reference design: uppercase kicker + big title,
- * sectioned glass cards with plain title/description rows (no icon
- * squares, no separators) and right-aligned controls.
+ * Settings root (0.5.31 分类二级页): 一级页只留高频项（主题 / 开机后自动连接）
+ * 与分类入口行，其余设置按 外观 / 连接与内核 / 数据与备份 / 安全与应用锁 /
+ * 高级 五个分类沉到二级页（关于沿用既有子页）。每项只有一个归属，纯搬家不改语义。
  */
 @Composable
 fun SettingsPage(
@@ -125,56 +130,7 @@ fun SettingsPage(
     onProxyChanged: () -> Unit = {},
     onSplitRulesEnabled: (Boolean) -> Unit = {},
 ) {
-    val colors = LocalInterstellarColors.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val appViewModel: AppViewModel = viewModel()
     var themeMode by remember { mutableStateOf(Settings.themeMode) }
-    var backupMessage by remember { mutableStateOf<String?>(null) }
-    val backupScope = rememberCoroutineScope()
-    var showWebdav by remember { mutableStateOf(false) }
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val body = SettingsBackup.encode(SettingsBackup.export())
-            context.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(body.toByteArray(Charsets.UTF_8))
-            } ?: error("openOutputStream")
-            backupMessage = context.getString(R.string.settings_backup_export_ok)
-        }.onFailure {
-            backupMessage = context.getString(
-                R.string.settings_backup_export_failed,
-                it.message ?: "",
-            )
-        }
-    }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val text = context.contentResolver.openInputStream(uri)?.use { inp ->
-                inp.readBytes().toString(Charsets.UTF_8)
-            } ?: error("openInputStream")
-            val payload = SettingsBackup.decode(text)
-            appViewModel.applyLocalBackup(payload)
-            Accents.select(payload.accentId)
-            themeMode = payload.themeMode
-            onThemeChanged?.invoke()
-            onLanguageChanged?.invoke()
-            UpdateWorker.reschedule(context)
-            backupMessage = context.getString(R.string.settings_backup_import_ok)
-        }.onFailure {
-            val msg = if (it is IllegalArgumentException) {
-                context.getString(R.string.settings_backup_invalid)
-            } else {
-                context.getString(R.string.settings_backup_import_failed, it.message ?: "")
-            }
-            backupMessage = msg
-        }
-    }
 
     fun normalizedTheme(): String = when (themeMode) {
         "aerospace" -> "dark"
@@ -199,8 +155,8 @@ fun SettingsPage(
         // 给固定顶栏留空，内容可从栏下滚过
         Spacer(Modifier.height(chromeContentTopClearance()))
 
-        // ---- 外观 ----
-        PrefSectionLabel(stringResource(R.string.settings_section_appearance))
+        // ---- 常用：主题与开机后自动连接直接在一级页操作 ----
+        PrefSectionLabel(stringResource(R.string.settings_section_frequent))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefSegRow(
                 title = stringResource(R.string.settings_theme_title),
@@ -218,6 +174,85 @@ fun SettingsPage(
                     onThemeChanged?.invoke()
                 },
             )
+            var startOnBoot by remember { mutableStateOf(Settings.startOnBoot) }
+            PrefToggleRow(
+                title = stringResource(R.string.settings_start_on_boot_title),
+                help = stringResource(R.string.settings_start_on_boot_desc),
+                checked = startOnBoot,
+                onChange = {
+                    startOnBoot = it
+                    Settings.startOnBoot = it
+                },
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // ---- 分类入口（带当前值摘要）----
+        PrefSectionLabel(stringResource(R.string.settings_section_categories))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.settings_section_appearance),
+                value = Accents.presets.firstOrNull { it.id == Accents.selectedId }
+                    ?.let { stringResource(it.labelRes) },
+                onClick = { onOpen(SettingsSubPage.Appearance) },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_cat_connection_core),
+                value = when (Settings.outboundMode) {
+                    com.interstellar.proxy.data.config.ConfigBuilder.OutboundMode.GLOBAL ->
+                        stringResource(R.string.settings_mode_global)
+                    com.interstellar.proxy.data.config.ConfigBuilder.OutboundMode.DIRECT ->
+                        stringResource(R.string.rule_action_direct)
+                    else -> stringResource(R.string.settings_mode_rule)
+                },
+                onClick = { onOpen(SettingsSubPage.ConnectionCore) },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_cat_data_backup),
+                value = if (Settings.webdavUrl.isBlank()) {
+                    stringResource(R.string.settings_not_set)
+                } else {
+                    Settings.webdavUrl
+                },
+                onClick = { onOpen(SettingsSubPage.DataBackup) },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_cat_security_lock),
+                value = stringResource(
+                    if (Settings.appLockEnabled) R.string.dash_scope_on else R.string.dash_scope_off,
+                ),
+                onClick = { onOpen(SettingsSubPage.SecurityLock) },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_cat_advanced),
+                onClick = { onOpen(SettingsSubPage.Advanced) },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_section_about),
+                value = BuildConfig.VERSION_NAME,
+                onClick = { onOpen(SettingsSubPage.About) },
+            )
+        }
+
+        DockScrollBottomSpacer()
+    }
+    }
+} // ProgressiveTopChrome
+
+/** 外观二级页：主题色与语言（主题模式留一级页常用区）。 */
+@Composable
+fun AppearanceSettingsPage() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        Spacer(Modifier.height(10.dp))
+
+        PrefSectionLabel(stringResource(R.string.settings_section_appearance))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefSwatchRow(
                 title = stringResource(R.string.settings_accent_title),
                 help = stringResource(R.string.settings_accent_desc),
@@ -251,7 +286,23 @@ fun SettingsPage(
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        DockScrollBottomSpacer()
+    }
+}
+
+/** 连接与内核二级页：分流全组 + 连通性检查 / VPN 阻断。 */
+@Composable
+fun ConnectionSettingsPage(
+    onOpen: (SettingsSubPage) -> Unit,
+    onSplitRulesEnabled: (Boolean) -> Unit = {},
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        Spacer(Modifier.height(10.dp))
 
         // ---- 分流（本页是分流配置的唯一入口）----
         PrefSectionLabel(stringResource(R.string.settings_section_split))
@@ -312,217 +363,17 @@ fun SettingsPage(
 
         Spacer(Modifier.height(16.dp))
 
-        // ---- 诊断 ----
-        PrefSectionLabel(stringResource(R.string.settings_section_diagnostics))
+        // ---- 连接行为 ----
+        PrefSectionLabel(stringResource(R.string.settings_subpage_connections))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefNavRow(
-                title = stringResource(R.string.settings_subpage_connections),
-                help = stringResource(R.string.conn_empty),
-                onClick = { onOpen(SettingsSubPage.Connections) },
-            )
-            PrefNavRow(
-                title = stringResource(R.string.settings_subpage_logs),
-                help = stringResource(R.string.settings_logs_desc),
-                onClick = { onOpen(SettingsSubPage.Logs) },
-            )
-        }
-
-
-        Spacer(Modifier.height(16.dp))
-
-        // ---- 通知与快捷开关 ----
-        PrefSectionLabel(
-            stringResource(R.string.settings_section_status_copy),
-            help = stringResource(R.string.settings_status_copy_placeholders) + "\n\n" +
-                stringResource(R.string.settings_status_copy_placeholders_desc),
-        )
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            var dynamicNotification by remember { mutableStateOf(Settings.dynamicNotification) }
-            var titleTpl by remember { mutableStateOf(Settings.notificationTitleTemplate) }
-            var bodyTpl by remember { mutableStateOf(Settings.notificationBodyTemplate) }
-            var tileLabelTpl by remember { mutableStateOf(Settings.tileLabelTemplate) }
-            var tileSubtitleTpl by remember { mutableStateOf(Settings.tileSubtitleTemplate) }
-            var editingTpl by remember { mutableStateOf<String?>(null) }
+            var connCheck by remember { mutableStateOf(Settings.connectivityCheckOnConnect) }
             PrefToggleRow(
-                title = stringResource(R.string.settings_dynamic_notification_title),
-                help = stringResource(R.string.settings_dynamic_notification_desc),
-                checked = dynamicNotification,
+                title = stringResource(R.string.settings_conn_check_title),
+                help = stringResource(R.string.settings_conn_check_desc),
+                checked = connCheck,
                 onChange = {
-                    dynamicNotification = it
-                    Settings.dynamicNotification = it
-                },
-            )
-            fun tplValue(raw: String) =
-                raw.trim().ifBlank { null }
-            PrefNavRow(
-                title = stringResource(R.string.settings_notification_title_tpl),
-                value = tplValue(titleTpl) ?: stringResource(R.string.settings_tpl_unset),
-                onClick = { editingTpl = "title" },
-            )
-            PrefNavRow(
-                title = stringResource(R.string.settings_notification_body_tpl),
-                value = tplValue(bodyTpl) ?: stringResource(R.string.settings_tpl_unset),
-                onClick = { editingTpl = "body" },
-            )
-            PrefNavRow(
-                title = stringResource(R.string.settings_tile_label_tpl),
-                value = tplValue(tileLabelTpl) ?: stringResource(R.string.settings_tpl_unset),
-                onClick = { editingTpl = "tileLabel" },
-            )
-            PrefNavRow(
-                title = stringResource(R.string.settings_tile_subtitle_tpl),
-                value = tplValue(tileSubtitleTpl) ?: stringResource(R.string.settings_tpl_unset),
-                onClick = { editingTpl = "tileSubtitle" },
-            )
-            val previewStatus = stringResource(R.string.status_started)
-            val previewValues = StatusCopyTemplates.snapshot(context, previewStatus)
-            val previewTitle = StatusCopyTemplates.titleOrDefault(
-                titleTpl,
-                previewValues,
-                stringResource(R.string.app_tagline),
-            )
-            val previewBody = StatusCopyTemplates.bodyOrDefault(
-                bodyTpl,
-                previewValues,
-                if (dynamicNotification) {
-                    "${previewValues["up"]} ↑  ${previewValues["down"]} ↓"
-                } else {
-                    previewStatus
-                },
-            )
-            val previewTileLabel = StatusCopyTemplates.titleOrDefault(
-                tileLabelTpl,
-                previewValues,
-                stringResource(R.string.app_name),
-            )
-            val previewTileSub = StatusCopyTemplates.bodyOrDefault(
-                tileSubtitleTpl,
-                previewValues,
-                previewStatus,
-            )
-            PrefRowShell(
-                title = stringResource(R.string.settings_status_copy_preview_title),
-                desc = listOf(previewTitle, previewBody, previewTileLabel, previewTileSub).joinToString("\n"),
-            ) {}
-            PrefNavRow(
-                title = stringResource(R.string.settings_status_copy_reset),
-                onClick = {
-                    titleTpl = ""
-                    bodyTpl = ""
-                    tileLabelTpl = ""
-                    tileSubtitleTpl = ""
-                    Settings.notificationTitleTemplate = ""
-                    Settings.notificationBodyTemplate = ""
-                    Settings.tileLabelTemplate = ""
-                    Settings.tileSubtitleTemplate = ""
-                },
-            )
-            val editKey = editingTpl
-            if (editKey != null) {
-                var draft by remember(editKey) {
-                    mutableStateOf(
-                        when (editKey) {
-                            "title" -> titleTpl
-                            "body" -> bodyTpl
-                            "tileLabel" -> tileLabelTpl
-                            else -> tileSubtitleTpl
-                        },
-                    )
-                }
-                val editTitle = when (editKey) {
-                    "title" -> stringResource(R.string.settings_notification_title_tpl)
-                    "body" -> stringResource(R.string.settings_notification_body_tpl)
-                    "tileLabel" -> stringResource(R.string.settings_tile_label_tpl)
-                    else -> stringResource(R.string.settings_tile_subtitle_tpl)
-                }
-                MxDialog(
-                    show = true,
-                    onDismissRequest = { editingTpl = null },
-                    title = editTitle,
-                ) {
-                    MxTextField(
-                        value = draft,
-                        onValueChange = { draft = it },
-                        label = editTitle,
-                        singleLine = editKey != "body",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    MxDialogActions {
-                        MxButton(
-                            text = stringResource(R.string.subs_cancel),
-                            modifier = Modifier.weight(1f),
-                            onClick = { editingTpl = null },
-                        )
-                        MxButton(
-                            text = stringResource(R.string.help_got_it),
-                            style = MxButtonStyle.Primary,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                when (editKey) {
-                                    "title" -> {
-                                        titleTpl = draft
-                                        Settings.notificationTitleTemplate = draft
-                                    }
-                                    "body" -> {
-                                        bodyTpl = draft
-                                        Settings.notificationBodyTemplate = draft
-                                    }
-                                    "tileLabel" -> {
-                                        tileLabelTpl = draft
-                                        Settings.tileLabelTemplate = draft
-                                    }
-                                    else -> {
-                                        tileSubtitleTpl = draft
-                                        Settings.tileSubtitleTemplate = draft
-                                    }
-                                }
-                                editingTpl = null
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ---- 系统（原误放在「关于」里的运行项）----
-        PrefSectionLabel(stringResource(R.string.settings_section_system))
-        val activity = androidx.compose.ui.platform.LocalView.current.context
-        var batteryIgnored by remember {
-            mutableStateOf(isIgnoringBatteryOptimizations(context))
-        }
-        val lifecycleOwner = activity as? androidx.activity.ComponentActivity
-        DisposableEffect(lifecycleOwner) {
-            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                    batteryIgnored = isIgnoringBatteryOptimizations(context)
-                }
-            }
-            lifecycleOwner?.lifecycle?.addObserver(observer)
-            onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
-        }
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            var startOnBoot by remember { mutableStateOf(Settings.startOnBoot) }
-            PrefToggleRow(
-                title = stringResource(R.string.settings_start_on_boot_title),
-                help = stringResource(R.string.settings_start_on_boot_desc),
-                checked = startOnBoot,
-                onChange = {
-                    startOnBoot = it
-                    Settings.startOnBoot = it
-                },
-            )
-            var appLock by remember { mutableStateOf(Settings.appLockEnabled) }
-            PrefToggleRow(
-                title = stringResource(R.string.settings_app_lock_title),
-                help = stringResource(R.string.settings_app_lock_desc),
-                checked = appLock,
-                onChange = {
-                    appLock = it
-                    Settings.appLockEnabled = it
-                    if (!it) com.interstellar.proxy.ui.AppLock.unlockedThisSession = true
+                    connCheck = it
+                    Settings.connectivityCheckOnConnect = it
                 },
             )
             var vpnBlocking by remember { mutableStateOf(Settings.vpnBlocking) }
@@ -535,14 +386,35 @@ fun SettingsPage(
                     Settings.vpnBlocking = it
                 },
             )
-            var connCheck by remember { mutableStateOf(Settings.connectivityCheckOnConnect) }
+        }
+
+        DockScrollBottomSpacer()
+    }
+}
+
+/** 安全与应用锁二级页：应用锁 + 始终开启的 VPN（系统侧锁定）。 */
+@Composable
+fun SecuritySettingsPage() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        Spacer(Modifier.height(10.dp))
+
+        PrefSectionLabel(stringResource(R.string.settings_cat_security_lock))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            var appLock by remember { mutableStateOf(Settings.appLockEnabled) }
             PrefToggleRow(
-                title = stringResource(R.string.settings_conn_check_title),
-                help = stringResource(R.string.settings_conn_check_desc),
-                checked = connCheck,
+                title = stringResource(R.string.settings_app_lock_title),
+                help = stringResource(R.string.settings_app_lock_desc),
+                checked = appLock,
                 onChange = {
-                    connCheck = it
-                    Settings.connectivityCheckOnConnect = it
+                    appLock = it
+                    Settings.appLockEnabled = it
+                    if (!it) com.interstellar.proxy.ui.AppLock.unlockedThisSession = true
                 },
             )
             PrefNavRow(
@@ -554,36 +426,71 @@ fun SettingsPage(
                     }
                 },
             )
-            PrefNavRow(
-                title = stringResource(R.string.settings_battery_title),
-                desc = if (batteryIgnored) {
-                    stringResource(R.string.settings_battery_desc_ignored)
-                } else {
-                    stringResource(R.string.settings_battery_desc_request)
-                },
-                value = if (batteryIgnored) stringResource(R.string.settings_battery_exempted) else null,
-                onClick = {
-                    runCatching {
-                        val packageUri = android.net.Uri.parse("package:" + context.packageName)
-                        context.startActivity(
-                            if (batteryIgnored) {
-                                android.content.Intent(
-                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    packageUri,
-                                )
-                            } else {
-                                android.content.Intent(
-                                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    packageUri,
-                                )
-                            },
-                        )
-                    }
-                },
-            )
         }
 
-        Spacer(Modifier.height(16.dp))
+        DockScrollBottomSpacer()
+    }
+}
+
+/** 数据与备份二级页：本地导出 / 导入 + WebDAV 同步。 */
+@Composable
+fun DataBackupSettingsPage() {
+    val colors = LocalInterstellarColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val appViewModel: AppViewModel = viewModel()
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    val backupScope = rememberCoroutineScope()
+    var showWebdav by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val body = SettingsBackup.encode(SettingsBackup.export())
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(body.toByteArray(Charsets.UTF_8))
+            } ?: error("openOutputStream")
+            backupMessage = context.getString(R.string.settings_backup_export_ok)
+        }.onFailure {
+            backupMessage = context.getString(
+                R.string.settings_backup_export_failed,
+                it.message ?: "",
+            )
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val text = context.contentResolver.openInputStream(uri)?.use { inp ->
+                inp.readBytes().toString(Charsets.UTF_8)
+            } ?: error("openInputStream")
+            val payload = SettingsBackup.decode(text)
+            appViewModel.applyLocalBackup(payload)
+            Accents.select(payload.accentId)
+            onThemeChanged?.invoke()
+            onLanguageChanged?.invoke()
+            UpdateWorker.reschedule(context)
+            backupMessage = context.getString(R.string.settings_backup_import_ok)
+        }.onFailure {
+            val msg = if (it is IllegalArgumentException) {
+                context.getString(R.string.settings_backup_invalid)
+            } else {
+                context.getString(R.string.settings_backup_import_failed, it.message ?: "")
+            }
+            backupMessage = msg
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        Spacer(Modifier.height(10.dp))
 
         // ---- 备份与恢复 ----
         PrefSectionLabel(
@@ -755,20 +662,247 @@ fun SettingsPage(
             )
         }
 
+        DockScrollBottomSpacer()
+    }
+}
+
+/** 高级二级页：通知与状态文案、诊断入口、电池优化豁免。 */
+@Composable
+fun AdvancedSettingsPage(
+    onOpen: (SettingsSubPage) -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        Spacer(Modifier.height(10.dp))
+
+        // ---- 通知与快捷开关 ----
+        PrefSectionLabel(
+            stringResource(R.string.settings_section_status_copy),
+            help = stringResource(R.string.settings_status_copy_placeholders) + "\n\n" +
+                stringResource(R.string.settings_status_copy_placeholders_desc),
+        )
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            var dynamicNotification by remember { mutableStateOf(Settings.dynamicNotification) }
+            var titleTpl by remember { mutableStateOf(Settings.notificationTitleTemplate) }
+            var bodyTpl by remember { mutableStateOf(Settings.notificationBodyTemplate) }
+            var tileLabelTpl by remember { mutableStateOf(Settings.tileLabelTemplate) }
+            var tileSubtitleTpl by remember { mutableStateOf(Settings.tileSubtitleTemplate) }
+            var editingTpl by remember { mutableStateOf<String?>(null) }
+            PrefToggleRow(
+                title = stringResource(R.string.settings_dynamic_notification_title),
+                help = stringResource(R.string.settings_dynamic_notification_desc),
+                checked = dynamicNotification,
+                onChange = {
+                    dynamicNotification = it
+                    Settings.dynamicNotification = it
+                },
+            )
+            fun tplValue(raw: String) =
+                raw.trim().ifBlank { null }
+            PrefNavRow(
+                title = stringResource(R.string.settings_notification_title_tpl),
+                value = tplValue(titleTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "title" },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_notification_body_tpl),
+                value = tplValue(bodyTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "body" },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_tile_label_tpl),
+                value = tplValue(tileLabelTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "tileLabel" },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_tile_subtitle_tpl),
+                value = tplValue(tileSubtitleTpl) ?: stringResource(R.string.settings_tpl_unset),
+                onClick = { editingTpl = "tileSubtitle" },
+            )
+            val previewStatus = stringResource(R.string.status_started)
+            val previewValues = StatusCopyTemplates.snapshot(context, previewStatus)
+            val previewTitle = StatusCopyTemplates.titleOrDefault(
+                titleTpl,
+                previewValues,
+                stringResource(R.string.app_tagline),
+            )
+            val previewBody = StatusCopyTemplates.bodyOrDefault(
+                bodyTpl,
+                previewValues,
+                if (dynamicNotification) {
+                    "${previewValues["up"]} ↑  ${previewValues["down"]} ↓"
+                } else {
+                    previewStatus
+                },
+            )
+            val previewTileLabel = StatusCopyTemplates.titleOrDefault(
+                tileLabelTpl,
+                previewValues,
+                stringResource(R.string.app_name),
+            )
+            val previewTileSub = StatusCopyTemplates.bodyOrDefault(
+                tileSubtitleTpl,
+                previewValues,
+                previewStatus,
+            )
+            PrefRowShell(
+                title = stringResource(R.string.settings_status_copy_preview_title),
+                desc = listOf(previewTitle, previewBody, previewTileLabel, previewTileSub).joinToString("\n"),
+            ) {}
+            PrefNavRow(
+                title = stringResource(R.string.settings_status_copy_reset),
+                onClick = {
+                    titleTpl = ""
+                    bodyTpl = ""
+                    tileLabelTpl = ""
+                    tileSubtitleTpl = ""
+                    Settings.notificationTitleTemplate = ""
+                    Settings.notificationBodyTemplate = ""
+                    Settings.tileLabelTemplate = ""
+                    Settings.tileSubtitleTemplate = ""
+                },
+            )
+            val editKey = editingTpl
+            if (editKey != null) {
+                var draft by remember(editKey) {
+                    mutableStateOf(
+                        when (editKey) {
+                            "title" -> titleTpl
+                            "body" -> bodyTpl
+                            "tileLabel" -> tileLabelTpl
+                            else -> tileSubtitleTpl
+                        },
+                    )
+                }
+                val editTitle = when (editKey) {
+                    "title" -> stringResource(R.string.settings_notification_title_tpl)
+                    "body" -> stringResource(R.string.settings_notification_body_tpl)
+                    "tileLabel" -> stringResource(R.string.settings_tile_label_tpl)
+                    else -> stringResource(R.string.settings_tile_subtitle_tpl)
+                }
+                MxDialog(
+                    show = true,
+                    onDismissRequest = { editingTpl = null },
+                    title = editTitle,
+                ) {
+                    MxTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        label = editTitle,
+                        singleLine = editKey != "body",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    MxDialogActions {
+                        MxButton(
+                            text = stringResource(R.string.subs_cancel),
+                            modifier = Modifier.weight(1f),
+                            onClick = { editingTpl = null },
+                        )
+                        MxButton(
+                            text = stringResource(R.string.help_got_it),
+                            style = MxButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                when (editKey) {
+                                    "title" -> {
+                                        titleTpl = draft
+                                        Settings.notificationTitleTemplate = draft
+                                    }
+                                    "body" -> {
+                                        bodyTpl = draft
+                                        Settings.notificationBodyTemplate = draft
+                                    }
+                                    "tileLabel" -> {
+                                        tileLabelTpl = draft
+                                        Settings.tileLabelTemplate = draft
+                                    }
+                                    else -> {
+                                        tileSubtitleTpl = draft
+                                        Settings.tileSubtitleTemplate = draft
+                                    }
+                                }
+                                editingTpl = null
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
         Spacer(Modifier.height(16.dp))
-        // 关于：一级页只留入口行，内容在独立子页
-        PrefSectionLabel(stringResource(R.string.settings_section_about))
+
+        // ---- 诊断 ----
+        PrefSectionLabel(stringResource(R.string.settings_section_diagnostics))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
-                title = stringResource(R.string.settings_section_about),
-                onClick = { onOpen(SettingsSubPage.About) },
+                title = stringResource(R.string.settings_subpage_connections),
+                help = stringResource(R.string.conn_empty),
+                onClick = { onOpen(SettingsSubPage.Connections) },
+            )
+            PrefNavRow(
+                title = stringResource(R.string.settings_subpage_logs),
+                help = stringResource(R.string.settings_logs_desc),
+                onClick = { onOpen(SettingsSubPage.Logs) },
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // ---- 系统 ----
+        PrefSectionLabel(stringResource(R.string.settings_section_system))
+        val activity = androidx.compose.ui.platform.LocalView.current.context
+        var batteryIgnored by remember {
+            mutableStateOf(isIgnoringBatteryOptimizations(context))
+        }
+        val lifecycleOwner = activity as? androidx.activity.ComponentActivity
+        DisposableEffect(lifecycleOwner) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                    batteryIgnored = isIgnoringBatteryOptimizations(context)
+                }
+            }
+            lifecycleOwner?.lifecycle?.addObserver(observer)
+            onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+        }
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.settings_battery_title),
+                desc = if (batteryIgnored) {
+                    stringResource(R.string.settings_battery_desc_ignored)
+                } else {
+                    stringResource(R.string.settings_battery_desc_request)
+                },
+                value = if (batteryIgnored) stringResource(R.string.settings_battery_exempted) else null,
+                onClick = {
+                    runCatching {
+                        val packageUri = android.net.Uri.parse("package:" + context.packageName)
+                        context.startActivity(
+                            if (batteryIgnored) {
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    packageUri,
+                                )
+                            } else {
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    packageUri,
+                                )
+                            },
+                        )
+                    }
+                },
             )
         }
 
         DockScrollBottomSpacer()
     }
-    }
-} // ProgressiveTopChrome
+}
 
 
 /** Uppercase wide-tracked section label, reference style. */

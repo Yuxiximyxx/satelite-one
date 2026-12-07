@@ -337,6 +337,12 @@
     <string name="settings_subpage_dns">DNS 解析</string>
     <string name="settings_subpage_proxy">路由设置</string>
     <string name="settings_section_appearance">外观</string>
+    <string name="settings_section_frequent">常用</string>
+    <string name="settings_section_categories">分类</string>
+    <string name="settings_cat_connection_core">连接与内核</string>
+    <string name="settings_cat_data_backup">数据与备份</string>
+    <string name="settings_cat_security_lock">安全与应用锁</string>
+    <string name="settings_cat_advanced">高级</string>
     <string name="settings_theme_title">主题</string>
     <string name="settings_theme_desc">深浅色跟随系统或锁定</string>
     <string name="settings_theme_light">浅色</string>

@@ -395,6 +395,14 @@ fun AppRoot(
                                 SettingsSubPage.Proxy -> com.interstellar.proxy.ui.pages.ProxySettingsPage(appViewModel) { sub -> push(sub) }
                                 SettingsSubPage.Rules -> com.interstellar.proxy.ui.pages.CustomRulesPage(appViewModel)
                                 SettingsSubPage.Dns -> com.interstellar.proxy.ui.pages.DnsOverridesPage(appViewModel)
+                                SettingsSubPage.Appearance -> com.interstellar.proxy.ui.pages.AppearanceSettingsPage()
+                                SettingsSubPage.ConnectionCore -> com.interstellar.proxy.ui.pages.ConnectionSettingsPage(
+                                    onOpen = { sub -> push(sub) },
+                                    onSplitRulesEnabled = { appViewModel.setSplitRulesEnabled(it) },
+                                )
+                                SettingsSubPage.DataBackup -> com.interstellar.proxy.ui.pages.DataBackupSettingsPage()
+                                SettingsSubPage.SecurityLock -> com.interstellar.proxy.ui.pages.SecuritySettingsPage()
+                                SettingsSubPage.Advanced -> com.interstellar.proxy.ui.pages.AdvancedSettingsPage { sub -> push(sub) }
                             }
                         }
                         }

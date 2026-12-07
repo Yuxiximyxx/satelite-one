@@ -336,6 +336,12 @@
     <string name="settings_subpage_dns">DNS overrides</string>
     <string name="settings_subpage_proxy">Routing settings</string>
     <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_frequent">Frequent</string>
+    <string name="settings_section_categories">Categories</string>
+    <string name="settings_cat_connection_core">Connection &amp; core</string>
+    <string name="settings_cat_data_backup">Data &amp; backup</string>
+    <string name="settings_cat_security_lock">Security &amp; app lock</string>
+    <string name="settings_cat_advanced">Advanced</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_desc">Follow the system light/dark or lock it</string>
     <string name="settings_theme_light">Light</string>
