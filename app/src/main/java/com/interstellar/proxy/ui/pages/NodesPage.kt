@@ -829,7 +829,7 @@ fun NodesPage(viewModel: AppViewModel) {
             // ── 分组分页:左右横滑切组,竖滚是当前组列表 ──
             HorizontalPager(
                 state = pagerState,
-                beyondBoundsPageCount = 1,
+                beyondViewportPageCount = 1,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
