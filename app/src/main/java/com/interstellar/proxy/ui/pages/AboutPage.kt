@@ -37,7 +37,6 @@ import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
-import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,7 +56,7 @@ fun AboutPage() {
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(chromeContentTopClearance(56.dp)))
+        // 顶部避让由 SubPageContainer 统一提供，本页不再自加
         AboutHeaderBlock()
         Spacer(Modifier.height(16.dp))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {

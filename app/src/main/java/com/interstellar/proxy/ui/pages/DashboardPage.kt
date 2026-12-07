@@ -132,29 +132,31 @@ fun DashboardPage(
     // 左右滑动切换 dock tab 的手势由 MainActivity 在 tab 根页统一挂载
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
-        val heroSize = 196.dp.coerceAtMost(maxWidth - 140.dp)
+        // 雷达图压矮（0.5.23 审计 E4）：196→148，状态卡明显上移；图形设计本身不动
+        val heroSize = 148.dp.coerceAtMost(maxWidth - 140.dp)
         ProgressiveTopChrome(
             topBar = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 8.dp, bottom = 4.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
+                    // 与其余三主页 MxTopBar 同规格：kicker 在上、28sp 大标题在下
                     Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.app_tagline).uppercase(),
+                            color = colors.textTertiary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 2.5.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             stringResource(R.string.app_name),
                             color = colors.text,
-                            fontSize = 24.sp,
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            stringResource(R.string.app_tagline),
-                            color = colors.textTertiary,
-                            fontSize = 11.sp,
-                            letterSpacing = 1.sp,
                         )
                     }
                     LiquidGlassIconButton(
@@ -260,7 +262,7 @@ fun DashboardPage(
                     .then(if (picking) Modifier.graphicsLayer { alpha = pickPulse } else Modifier)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onOpenTab(MainTab.Nodes) }
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
             )
 
             // ── 协议 · 延迟（点击测速）
@@ -282,7 +284,7 @@ fun DashboardPage(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { viewModel.urlTest(null) }
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             } else {
                 Spacer(Modifier.height(2.dp))
@@ -296,7 +298,7 @@ fun DashboardPage(
                     color = colors.textTertiary,
                     fontSize = 13.sp,
                     maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
                 )
             }
 
@@ -418,7 +420,7 @@ fun DashboardPage(
                             Text(
                                 elapsed,
                                 color = colors.text,
-                                fontSize = 24.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 fontFamily = FontFamily.Monospace,
                                 maxLines = 1,
@@ -428,7 +430,7 @@ fun DashboardPage(
                         Text(
                             "—",
                             color = colors.text,
-                            fontSize = 24.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
@@ -454,22 +456,21 @@ fun DashboardPage(
                         )
                     },
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
+                    // 两行堆叠：半宽卡里横排必挤掉单位（审计 E3），纵排保 ↓/↑ 值+单位完整
+                    Column {
                         Text(
                             "↓ $down/s",
                             color = colors.success,
-                            fontSize = 15.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             "↑ $up/s",
                             color = colors.danger,
-                            fontSize = 15.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
@@ -478,7 +479,7 @@ fun DashboardPage(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -523,7 +524,7 @@ fun DashboardPage(
                         is ProbeState.Done -> Text(
                             p.result.ip,
                             color = colors.text,
-                            fontSize = 15.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = FontFamily.Monospace,
                             maxLines = 1,
@@ -576,7 +577,7 @@ fun DashboardPage(
                                     .fillMaxWidth()
                                     .height(5.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(colors.bgDeep),
+                                    .background(androidx.compose.ui.graphics.lerp(colors.bgDeep, colors.text, 0.18f)),
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -604,7 +605,7 @@ fun DashboardPage(
                     Text(
                         label,
                         color = colors.text,
-                        fontSize = 15.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -734,7 +735,7 @@ private fun StatusChip(label: String, value: String, onClick: () -> Unit) {
             .clip(RoundedCornerShape(50))
             .background(colors.bgDeep)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Text(
             label,

@@ -36,6 +36,7 @@ import com.interstellar.proxy.R
 import com.interstellar.proxy.data.SimpleRouteRule
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxDialogActions
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
@@ -147,7 +148,6 @@ fun CustomRulesPage(viewModel: AppViewModel) {
                             editing = rule
                             showEditor = true
                         },
-                        onDelete = { viewModel.removeSimpleRule(rule.id) },
                     )
                 }
                 item { Spacer(Modifier.height(24.dp)) }
@@ -168,6 +168,13 @@ fun CustomRulesPage(viewModel: AppViewModel) {
             showEditor = false
             editing = null
         },
+        onDelete = editing?.let { rule ->
+            {
+                viewModel.removeSimpleRule(rule.id)
+                showEditor = false
+                editing = null
+            }
+        },
     )
 }
 
@@ -176,7 +183,6 @@ private fun SimpleRuleRow(
     rule: SimpleRouteRule,
     onToggle: (Boolean) -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
     val scheme = MiuixTheme.colorScheme
@@ -207,17 +213,7 @@ private fun SimpleRuleRow(
             )
         }
         MxSwitch(checked = rule.enabled, onChange = onToggle)
-        Spacer(Modifier.width(10.dp))
-        Box(
-            modifier = Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onDelete)
-                .background(scheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("✕", color = scheme.onSurfaceVariantSummary, fontSize = 13.sp)
-        }
+        // 删除已收进编辑弹层的 Danger 位（旧版行内 30dp ✕ 点按即删、无确认）
     }
 }
 
@@ -228,6 +224,7 @@ private fun RuleEditorSheet(
     viewModel: AppViewModel,
     onDismiss: () -> Unit,
     onSave: (SimpleRouteRule) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     val colors = LocalInterstellarColors.current
     var domain by remember(initial, show) { mutableStateOf(initial?.domain ?: "") }
@@ -317,7 +314,7 @@ private fun RuleEditorSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            MxDialogActions {
                 MxButton(
                     text = stringResource(R.string.rules_cancel),
                     style = MxButtonStyle.Secondary,
@@ -341,6 +338,15 @@ private fun RuleEditorSheet(
                         )
                     },
                     modifier = Modifier.weight(1f),
+                )
+            }
+            if (initial != null && onDelete != null) {
+                Spacer(Modifier.height(12.dp))
+                MxButton(
+                    text = stringResource(R.string.subs_delete),
+                    style = MxButtonStyle.Danger,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onDelete,
                 )
             }
         }

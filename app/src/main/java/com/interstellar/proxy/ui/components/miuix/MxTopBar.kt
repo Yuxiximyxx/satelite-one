@@ -39,7 +39,7 @@ fun MxTopBar(
         verticalAlignment = Alignment.Top,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, top = 6.dp, end = 4.dp, bottom = 6.dp),
+            .padding(top = 6.dp, bottom = 6.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(

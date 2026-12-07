@@ -21,8 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,7 +31,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,6 +38,7 @@ import com.interstellar.proxy.R
 import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.ui.AppEntry
 import com.interstellar.proxy.ui.PerAppProxyViewModel
+import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxHelpIcon
 import com.interstellar.proxy.ui.components.miuix.MxTitleWithHelp
@@ -50,13 +48,11 @@ import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-fun PerAppProxyPage(onBack: () -> Unit) {
+fun PerAppProxyPage() {
     val scheme = MiuixTheme.colorScheme
     val vm: PerAppProxyViewModel = viewModel()
     val apps by vm.apps.collectAsState()
@@ -72,27 +68,7 @@ fun PerAppProxyPage(onBack: () -> Unit) {
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(8.dp))
-
-        // header
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.perapp_back),
-                    tint = scheme.onSurfaceVariantSummary,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.perapp_title),
-                color = scheme.onBackground,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+        // 返回钮 + 标题由 SubPageContainer 统一提供，本页不再自带（旧版双顶栏并存）
 
         // enable + mode
         MxCard(modifier = Modifier.fillMaxWidth()) {
@@ -180,8 +156,13 @@ fun PerAppProxyPage(onBack: () -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         val context = LocalContext.current
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MxButton(text = stringResource(R.string.perapp_auto_select), style = MxButtonStyle.Primary, onClick = {
+        // 三钮等宽平分，长文案不挤出（旧版内容定宽，窄屏有溢出风险）
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            MxButton(text = stringResource(R.string.perapp_auto_select), style = MxButtonStyle.Primary, modifier = Modifier.weight(1f), onClick = {
                 val n = vm.selectCommon()
                 Toast.makeText(
                     context,
@@ -193,8 +174,8 @@ fun PerAppProxyPage(onBack: () -> Unit) {
                     Toast.LENGTH_SHORT,
                 ).show()
             })
-            MxButton(text = stringResource(R.string.perapp_select_visible), onClick = { vm.selectAllVisible(visible) })
-            MxButton(text = stringResource(R.string.perapp_clear), onClick = { vm.clearSelection() })
+            MxButton(text = stringResource(R.string.perapp_select_visible), modifier = Modifier.weight(1f), onClick = { vm.selectAllVisible(visible) })
+            MxButton(text = stringResource(R.string.perapp_clear), modifier = Modifier.weight(1f), onClick = { vm.clearSelection() })
             MxHelpIcon(
                 text = stringResource(R.string.perapp_auto_select_hint),
                 title = stringResource(R.string.perapp_auto_select),
@@ -207,7 +188,7 @@ fun PerAppProxyPage(onBack: () -> Unit) {
             visible.isEmpty() -> EmptyHint(text = stringResource(R.string.perapp_empty))
             else -> {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(visible, key = { it.packageName }) { app ->
@@ -218,7 +199,7 @@ fun PerAppProxyPage(onBack: () -> Unit) {
                             modifier = Modifier.animateItem(),
                         )
                     }
-                    item { Spacer(Modifier.height(12.dp)) }
+                    item { DockScrollBottomSpacer() }
                 }
             }
         }

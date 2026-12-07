@@ -61,6 +61,7 @@ import com.interstellar.proxy.data.net.AppUpdateChecker
 import com.interstellar.proxy.ui.components.AppIconImage
 import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxDialogActions
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxDialog
@@ -461,46 +462,37 @@ fun SettingsPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        Text(
-                            stringResource(R.string.subs_cancel),
-                            color = LocalInterstellarColors.current.textSecondary,
-                            fontSize = 14.sp,
-                            modifier = Modifier
-                                .clickable { editingTpl = null }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                    MxDialogActions {
+                        MxButton(
+                            text = stringResource(R.string.subs_cancel),
+                            modifier = Modifier.weight(1f),
+                            onClick = { editingTpl = null },
                         )
-                        Text(
-                            stringResource(R.string.help_got_it),
-                            color = LocalInterstellarColors.current.accent,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .clickable {
-                                    when (editKey) {
-                                        "title" -> {
-                                            titleTpl = draft
-                                            Settings.notificationTitleTemplate = draft
-                                        }
-                                        "body" -> {
-                                            bodyTpl = draft
-                                            Settings.notificationBodyTemplate = draft
-                                        }
-                                        "tileLabel" -> {
-                                            tileLabelTpl = draft
-                                            Settings.tileLabelTemplate = draft
-                                        }
-                                        else -> {
-                                            tileSubtitleTpl = draft
-                                            Settings.tileSubtitleTemplate = draft
-                                        }
+                        MxButton(
+                            text = stringResource(R.string.help_got_it),
+                            style = MxButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                when (editKey) {
+                                    "title" -> {
+                                        titleTpl = draft
+                                        Settings.notificationTitleTemplate = draft
                                     }
-                                    editingTpl = null
+                                    "body" -> {
+                                        bodyTpl = draft
+                                        Settings.notificationBodyTemplate = draft
+                                    }
+                                    "tileLabel" -> {
+                                        tileLabelTpl = draft
+                                        Settings.tileLabelTemplate = draft
+                                    }
+                                    else -> {
+                                        tileSubtitleTpl = draft
+                                        Settings.tileSubtitleTemplate = draft
+                                    }
                                 }
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                editingTpl = null
+                            },
                         )
                     }
                 }
@@ -673,95 +665,96 @@ fun SettingsPage(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text(
-                        stringResource(R.string.settings_webdav_save),
-                        color = colors.accent,
-                        modifier = Modifier
-                            .clickable {
-                                Settings.webdavUrl = url.trim()
-                                Settings.webdavUser = user
-                                Settings.webdavPassword = pass
-                                showWebdav = false
-                            }
-                            .padding(8.dp),
+                // 标准对话框钮行（§7.3）：旧版是裸文字「保存/上传/下载」约 35dp、且无取消钮
+                MxDialogActions {
+                    MxButton(
+                        text = stringResource(R.string.subs_cancel),
+                        modifier = Modifier.weight(1f),
+                        enabled = !busy,
+                        onClick = { showWebdav = false },
+                    )
+                    MxButton(
+                        text = stringResource(R.string.settings_webdav_save),
+                        style = MxButtonStyle.Primary,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            Settings.webdavUrl = url.trim()
+                            Settings.webdavUser = user
+                            Settings.webdavPassword = pass
+                            showWebdav = false
+                        },
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_webdav_upload),
-                        color = if (busy) colors.textTertiary else colors.primary,
-                        modifier = Modifier
-                            .clickable(enabled = !busy) {
-                                Settings.webdavUrl = url.trim()
-                                Settings.webdavUser = user
-                                Settings.webdavPassword = pass
-                                busy = true
-                                backupScope.launch {
-                                    val msg = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            val body = SettingsBackup.encode(SettingsBackup.export())
-                                            WebDavClient.upload(
-                                                Settings.webdavUrl,
-                                                Settings.webdavUser,
-                                                Settings.webdavPassword,
-                                                "satelite-one-backup.json",
-                                                body,
-                                            )
-                                            context.getString(R.string.settings_webdav_upload_ok)
-                                        }.getOrElse {
-                                            context.getString(
-                                                R.string.settings_webdav_failed,
-                                                it.message ?: "",
-                                            )
-                                        }
-                                    }
-                                    backupMessage = msg
-                                    busy = false
-                                    showWebdav = false
-                                }
-                            }
-                            .padding(8.dp),
-                    )
-                    Text(
-                        stringResource(R.string.settings_webdav_download),
-                        color = if (busy) colors.textTertiary else colors.primary,
-                        modifier = Modifier
-                            .clickable(enabled = !busy) {
-                                Settings.webdavUrl = url.trim()
-                                Settings.webdavUser = user
-                                Settings.webdavPassword = pass
-                                busy = true
-                                backupScope.launch {
-                                    val result = withContext(Dispatchers.IO) {
-                                        runCatching {
-                                            val raw = WebDavClient.download(
-                                                Settings.webdavUrl,
-                                                Settings.webdavUser,
-                                                Settings.webdavPassword,
-                                                "satelite-one-backup.json",
-                                            )
-                                            SettingsBackup.decode(raw)
-                                        }
-                                    }
-                                    result.onSuccess { payload ->
-                                        appViewModel.applyLocalBackup(payload)
-                                        backupMessage = context.getString(R.string.settings_webdav_download_ok)
-                                    }.onFailure {
-                                        backupMessage = context.getString(
+                Spacer(Modifier.height(12.dp))
+                MxDialogActions {
+                    MxButton(
+                        text = stringResource(R.string.settings_webdav_upload),
+                        modifier = Modifier.weight(1f),
+                        enabled = !busy,
+                        onClick = {
+                            Settings.webdavUrl = url.trim()
+                            Settings.webdavUser = user
+                            Settings.webdavPassword = pass
+                            busy = true
+                            backupScope.launch {
+                                val msg = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val body = SettingsBackup.encode(SettingsBackup.export())
+                                        WebDavClient.upload(
+                                            Settings.webdavUrl,
+                                            Settings.webdavUser,
+                                            Settings.webdavPassword,
+                                            "satelite-one-backup.json",
+                                            body,
+                                        )
+                                        context.getString(R.string.settings_webdav_upload_ok)
+                                    }.getOrElse {
+                                        context.getString(
                                             R.string.settings_webdav_failed,
                                             it.message ?: "",
                                         )
                                     }
-                                    busy = false
-                                    showWebdav = false
                                 }
+                                backupMessage = msg
+                                busy = false
+                                showWebdav = false
                             }
-                            .padding(8.dp),
+                        },
+                    )
+                    MxButton(
+                        text = stringResource(R.string.settings_webdav_download),
+                        modifier = Modifier.weight(1f),
+                        enabled = !busy,
+                        onClick = {
+                            Settings.webdavUrl = url.trim()
+                            Settings.webdavUser = user
+                            Settings.webdavPassword = pass
+                            busy = true
+                            backupScope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val raw = WebDavClient.download(
+                                            Settings.webdavUrl,
+                                            Settings.webdavUser,
+                                            Settings.webdavPassword,
+                                            "satelite-one-backup.json",
+                                        )
+                                        SettingsBackup.decode(raw)
+                                    }
+                                }
+                                result.onSuccess { payload ->
+                                    appViewModel.applyLocalBackup(payload)
+                                    backupMessage = context.getString(R.string.settings_webdav_download_ok)
+                                }.onFailure {
+                                    backupMessage = context.getString(
+                                        R.string.settings_webdav_failed,
+                                        it.message ?: "",
+                                    )
+                                }
+                                busy = false
+                                showWebdav = false
+                            }
+                        },
                     )
                 }
             }
@@ -771,7 +764,8 @@ fun SettingsPage(
                 msg,
                 color = colors.textSecondary,
                 fontSize = 12.sp,
-                modifier = Modifier.padding(start = 14.dp, top = 8.dp, end = 14.dp),
+                // 与卡片边缘成线：页面横边距 16 已在外层，自身不再叠 14dp 缩进
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
 
@@ -903,7 +897,7 @@ private fun PrefSegRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         MxTitleWithHelp(
             title = title,
@@ -1214,6 +1208,6 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        DockScrollBottomSpacer()
     }
 }

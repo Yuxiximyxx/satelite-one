@@ -248,6 +248,7 @@
     <string name="adddlg_import">导入</string>
     <string name="conn_active_count">活跃 %1$d</string>
     <string name="conn_close_all">全部断开</string>
+    <string name="conn_close_one">断开</string>
     <string name="conn_search_hint">搜索域名 / 目标 / 规则 / 进程</string>
     <string name="conn_kernel_not_running">内核未运行</string>
     <string name="conn_empty">暂无活跃连接。连接列表仅在 sing-box / mihomo 内核下可用；Xray 不提供连接监视。</string>

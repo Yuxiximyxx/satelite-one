@@ -323,7 +323,7 @@ private fun IpAddressCard(
             )
             IconButton(
                 onClick = onCopy,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
@@ -334,7 +334,7 @@ private fun IpAddressCard(
             }
             IconButton(
                 onClick = { if (!refreshing) onRefresh() },
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(40.dp),
             ) {
                 Icon(
                     Icons.Outlined.Refresh,
@@ -413,12 +413,25 @@ private fun FraudScoreCard(risk: IpRisk) {
 @Composable
 private fun ScoreBar(score: Int) {
     val fraction = (score.coerceIn(0, 100) / 100f)
-    val gradient = Brush.horizontalGradient(
+    val stops = listOf(
         0f to Color(0xFF2E7D32),
         0.35f to Color(0xFFF9A825),
         0.65f to Color(0xFFEF6C00),
         1f to Color(0xFFC62828),
     )
+    val gradient = Brush.horizontalGradient(colorStops = stops.toTypedArray())
+    // 滑块描边随分数取渐变同点色（旧版写死绿色、高风险端仍绿环，与条身语义打架）
+    val thumbRing = if (fraction <= stops.first().first) {
+        stops.first().second
+    } else {
+        stops.zipWithNext().firstOrNull { (a, b) -> fraction <= b.first }?.let { (a, b) ->
+            androidx.compose.ui.graphics.lerp(
+                a.second,
+                b.second,
+                (fraction - a.first) / (b.first - a.first),
+            )
+        } ?: stops.last().second
+    }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -441,7 +454,7 @@ private fun ScoreBar(score: Int) {
                 .size(thumb)
                 .clip(CircleShape)
                 .background(Color.White)
-                .border(2.dp, Color(0xFF2E7D32), CircleShape),
+                .border(2.dp, thumbRing, CircleShape),
         )
     }
 }

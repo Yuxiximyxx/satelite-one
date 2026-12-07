@@ -163,18 +163,13 @@ fun MxHelpIcon(
         title = title ?: stringResource(R.string.help_dialog_title),
         summary = text,
     ) {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Text(
-                stringResource(R.string.help_got_it),
-                color = scheme.primary,
-                fontSize = 15.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { show = false }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+        // 标准对话框钮行（§7.3）：旧版是右对齐裸文字「知道了」，触控约 35dp
+        MxDialogActions {
+            MxButton(
+                text = stringResource(R.string.help_got_it),
+                style = MxButtonStyle.Primary,
+                modifier = Modifier.weight(1f),
+                onClick = { show = false },
             )
         }
     }

@@ -22,7 +22,7 @@ fun MxSegmented(
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    controlHeight: Dp = 36.dp,
+    controlHeight: Dp = 46.dp,
 ) {
     val index = selected.coerceIn(0, (items.size - 1).coerceAtLeast(0))
     Box(modifier = modifier) {

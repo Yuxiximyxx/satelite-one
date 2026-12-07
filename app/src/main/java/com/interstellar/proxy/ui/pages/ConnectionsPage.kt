@@ -24,6 +24,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,6 +57,9 @@ import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import io.nekohasekai.libbox.Libbox
+import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -141,13 +146,13 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
                 if (filtered.isEmpty()) {
                     EmptyHint(text = stringResource(R.string.conn_filter_empty))
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(filtered, key = { it.id }) { conn ->
                             ConnectionRow(conn, onOpen = { detailId = conn.id }) {
                                 viewModel.closeConnection(conn.id)
                             }
                         }
-                        item { Spacer(Modifier.height(12.dp)) }
+                        item { DockScrollBottomSpacer() }
                     }
                 }
             }
@@ -224,15 +229,17 @@ private fun ConnectionRow(conn: ActiveConnection, onOpen: () -> Unit, onClose: (
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Text(
-                "✕",
-                color = scheme.onSurfaceVariantSummary,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onClose() }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            )
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.conn_close_one),
+                    tint = scheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

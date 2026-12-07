@@ -110,6 +110,7 @@ import com.interstellar.proxy.ui.components.dock.subPageScrollBottomInset
 import com.interstellar.proxy.ui.components.glass.LocalLayerBackdrop
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
 import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
+import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -388,7 +389,7 @@ fun AppRoot(
                                     onSplitRulesEnabled = { appViewModel.setSplitRulesEnabled(it) },
                                 )
                                 SettingsSubPage.About -> AboutPage()
-                                SettingsSubPage.PerApp -> PerAppProxyPage(onBack = { pop() })
+                                SettingsSubPage.PerApp -> PerAppProxyPage()
                                 SettingsSubPage.Connections -> ConnectionsPage(connectionsViewModel, appViewModel)
                                 SettingsSubPage.Logs -> LogsPage(logsViewModel)
                                 SettingsSubPage.Proxy -> com.interstellar.proxy.ui.pages.ProxySettingsPage(appViewModel) { sub -> push(sub) }
@@ -533,6 +534,9 @@ fun AppRoot(
     }
 }
 
+/** SubPageContainer 标题行高度：纵 padding 8×2 + 最小高 48 = 64dp，内容避让按此计。 */
+private val SUBPAGE_TITLE_BLOCK = 64.dp
+
 /** Pushed sub-page with glass capsule header + system back support. */
 @Composable
 private fun SubPageContainer(
@@ -568,7 +572,14 @@ private fun SubPageContainer(
             }
         },
     ) { contentMod ->
-        Box(modifier = contentMod) {
+        // 子页统一顶部避让（§1/§6.6）：内容槽先让出状态栏 + 标题行，
+        // 各页不再自加 clearance——此前只有关于页做对，其余子页首行
+        // 钻进模糊带与标题行打架（日志页大标题被盖、DNS 添加钮贴状态栏）。
+        Box(
+            modifier = contentMod.padding(
+                top = chromeContentTopClearance(SUBPAGE_TITLE_BLOCK),
+            ),
+        ) {
             content()
         }
     }

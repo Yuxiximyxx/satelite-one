@@ -36,6 +36,7 @@ import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxListItem
+import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
@@ -96,7 +97,7 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
                             .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
                             .background(LocalInterstellarColors.current.bgDeep)
                             .clickable { viewModel.applyDnsPreset(preset.id) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -125,7 +126,7 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            DockScrollBottomSpacer()
         }
     }
 

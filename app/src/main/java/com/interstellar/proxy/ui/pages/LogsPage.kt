@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -26,7 +27,6 @@ import com.interstellar.proxy.R
 import com.interstellar.proxy.ui.LogLine
 import com.interstellar.proxy.ui.LogsViewModel
 import com.interstellar.proxy.ui.components.miuix.MxCard
-import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -49,33 +49,30 @@ fun LogsPage(viewModel: LogsViewModel) {
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        MxTopBar(
-            kicker = "LOGS",
-            title = stringResource(R.string.logs_title),
-            titleNote = if (!connected) stringResource(R.string.logs_not_running) else null,
-            trailing = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(
-                        text = stringResource(R.string.logs_copy),
-                        onClick = {
-                            val text = logs.joinToString("\n") { "[${levelName(it.level)}] ${it.message}" }
-                            if (text.isNotBlank()) {
-                                com.interstellar.proxy.InterstellarApplication.clipboard.setPrimaryClip(
-                                    android.content.ClipData.newPlainText("logs", text.take(380_000)),
-                                )
-                            }
-                        },
-                    )
-                    TextButton(
-                        text = stringResource(R.string.logs_clear),
-                        onClick = { viewModel.clearLogs() },
-                    )
-                }
-            },
-        )
+        // 标题由 SubPageContainer 统一提供（旧版自带大标题行落在容器模糊带内、被盖住）；
+        // 本页只留复制/清空动作行
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                text = stringResource(R.string.logs_copy),
+                onClick = {
+                    val text = logs.joinToString("\n") { "[${levelName(it.level)}] ${it.message}" }
+                    if (text.isNotBlank()) {
+                        com.interstellar.proxy.InterstellarApplication.clipboard.setPrimaryClip(
+                            android.content.ClipData.newPlainText("logs", text.take(380_000)),
+                        )
+                    }
+                },
+            )
+            Spacer(Modifier.width(8.dp))
+            TextButton(
+                text = stringResource(R.string.logs_clear),
+                onClick = { viewModel.clearLogs() },
+            )
+        }
         Spacer(Modifier.height(8.dp))
 
         val dockBottom = LocalDockBottomInset.current

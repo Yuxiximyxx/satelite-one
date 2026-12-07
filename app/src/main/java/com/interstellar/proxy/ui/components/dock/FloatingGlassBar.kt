@@ -226,10 +226,21 @@ fun FloatingGlassBar(
     } else {
         Color(0xFFFAFAFA).copy(alpha = 0.48f)
     }
-    // LIQUID 档选中药丸：近黑薄膜（深 α0.12 / 浅 α0.08）
-    val pillColor = Color.Black.copy(alpha = if (darkBar) 0.12f else 0.08f)
+    // 选中药丸（规范 §3 定版）：深色调液态玻璃基底 + 浅字/浅图标，两主题统一。
+    // 深色：黑膜 α0.30——旧 α0.12 压在栏体 tint（#121212 α0.48）上明度差太小、
+    // 轮廓糊成一团；浅色：深色基底 α0.85——旧黑膜 α0.08 渲成浅灰大团 + 深字，
+    // 与定版口径正好装反。
+    val pillColor = if (darkBar) {
+        Color.Black.copy(alpha = 0.30f)
+    } else {
+        Color(0xFF17171C).copy(alpha = 0.85f)
+    }
+    // 按压时药丸基底的保留下限：浅色下基底若随 press 淡尽，浅字会落在浅栏上读不出
+    val pillMinAlpha = if (darkBar) 0f else 0.55f
     val idleContent = if (darkBar) Color(0xFFF2F2F7) else Color(0xFF3A3A3C)
     val accent = scheme.primary
+    // 选中态内容色：深色沿用 accent；浅色药丸是深色基底，选中字/图标转浅色（§3）
+    val selectedContent = if (darkBar) accent else Color(0xFFF5F5F7)
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val dockWidth = dockTargetWidth(tabs.size, screenWidth)
     val slotWidth = (dockWidth - DOCK_INNER_PADDING * 2) / tabs.size
@@ -451,24 +462,26 @@ fun FloatingGlassBar(
                     .padding(DOCK_INNER_PADDING),
             ) {
                 // 药丸：只采样页面 backdrop（取舍见函数头注释）。
-                // 静止时透镜为零、表面就是 v1.2.3 的近黑薄膜，
-                // 观感与静态版一致；按压时透镜 10/14 ×
-                // pressProgress 放大身后的页面内容。
+                // 透镜/高光/内阴影静止保留一档弱基线（q 下限 0.35），
+                // 拖动在此之上增幅——旧版全部 ×pressProgress，静止时
+                // 药丸是一片平膜、没有液态感（§6.1）。
                 val pillModifier = if (glass) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
                         shape = { shape },
                         effects = {
                             val p = dampedDragAnimation.pressProgress
+                            val q = 0.35f + 0.65f * p
                             lens(
-                                refractionHeight = 10.dp.toPx() * p,
-                                refractionAmount = 14.dp.toPx() * p,
+                                refractionHeight = 10.dp.toPx() * q,
+                                refractionAmount = 14.dp.toPx() * q,
                                 chromaticAberration = true,
                             )
                         },
                         highlight = {
+                            val p = dampedDragAnimation.pressProgress
                             Highlight(
-                                alpha = 0.85f * dampedDragAnimation.pressProgress,
+                                alpha = 0.85f * (0.35f + 0.65f * p),
                             )
                         },
                         shadow = {
@@ -476,7 +489,8 @@ fun FloatingGlassBar(
                         },
                         innerShadow = {
                             val p = dampedDragAnimation.pressProgress
-                            InnerShadow(radius = 8.dp * p, alpha = p)
+                            val q = 0.35f + 0.65f * p
+                            InnerShadow(radius = 8.dp * q, alpha = q)
                         },
                         layerBlock = {
                             scaleX = dampedDragAnimation.scaleX
@@ -487,7 +501,10 @@ fun FloatingGlassBar(
                         },
                         onDrawSurface = {
                             val p = dampedDragAnimation.pressProgress
-                            drawRect(pillColor, alpha = 1f - p)
+                            drawRect(
+                                pillColor,
+                                alpha = (1f - p) + p * pillMinAlpha,
+                            )
                             drawRect(Color.Black.copy(alpha = 0.03f * p))
                         },
                     )
@@ -520,7 +537,7 @@ fun FloatingGlassBar(
                     tabs.forEachIndexed { index, item ->
                         val progress = (1f - abs(index.toFloat() - dampedDragAnimation.value))
                             .coerceIn(0f, 1f)
-                        val contentColor = lerp(idleContent, accent, progress)
+                        val contentColor = lerp(idleContent, selectedContent, progress)
                         Box(
                             modifier = Modifier
                                 .weight(1f)

@@ -61,6 +61,7 @@ import com.interstellar.proxy.data.SubscriptionRepository
 import com.interstellar.proxy.data.UpdateWorker
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxDialogActions
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
@@ -76,6 +77,7 @@ import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
 import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,20 +131,26 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     title = stringResource(R.string.subs_title),
                     modifier = Modifier.padding(horizontal = 16.dp),
                     trailing = {
-                        Text(
-                            stringResource(R.string.subs_add),
-                            color = colors.accent,
-                            fontSize = 14.sp,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        // 触控高 48dp（§7.3 文字钮口径；旧版纵 padding 9 约 37dp）
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(50))
                                 .clickable {
                                     scanSeedUrl = ""
                                     scanSeedText = ""
                                     showAdd = true
                                 }
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                        )
+                                .padding(horizontal = 14.dp),
+                        ) {
+                            Text(
+                                stringResource(R.string.subs_add),
+                                color = colors.accent,
+                                fontSize = 14.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            )
+                        }
                     },
                 )
             },
@@ -300,16 +308,16 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
         title = stringResource(R.string.subs_delete_title),
         summary = pendingDelete?.let { stringResource(R.string.subs_delete_confirm, it.name) },
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MxButton(text = stringResource(R.string.subs_cancel), onClick = { deleteTarget = null })
-            Spacer(Modifier.width(10.dp))
+        MxDialogActions {
+            MxButton(
+                text = stringResource(R.string.subs_cancel),
+                modifier = Modifier.weight(1f),
+                onClick = { deleteTarget = null },
+            )
             MxButton(
                 text = stringResource(R.string.subs_delete),
                 style = MxButtonStyle.Danger,
+                modifier = Modifier.weight(1f),
                 onClick = {
                     pendingDelete?.let { viewModel.removeSubscription(it.id) }
                     deleteTarget = null
@@ -483,7 +491,8 @@ private fun SubscriptionCard(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(colors.bgDeep),
+                    // 轨道加深一档：bgDeep 与卡面太近、进度读不出
+                    .background(androidx.compose.ui.graphics.lerp(colors.bgDeep, colors.text, 0.18f)),
             ) {
                 val animated by animateFloatAsState(
                     targetValue = ratio,
@@ -505,17 +514,13 @@ private fun SubscriptionCard(
             }
         }
         Spacer(Modifier.height(14.dp))
+        // 动作行：40dp 触控文字钮、同排间距收口；删除独立置右（旧版是
+        // 约 20dp 的裸文字链、间距 20、删除混在链里）
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                stringResource(R.string.subs_edit),
-                color = colors.accent,
-                fontSize = 15.sp,
-                modifier = Modifier.clickable { onEdit() },
-            )
+            SubActionText(stringResource(R.string.subs_edit), colors.accent) { onEdit() }
             if (sub.url != null) {
                 var copied by remember { mutableStateOf(false) }
                 LaunchedEffect(copied) {
@@ -524,33 +529,41 @@ private fun SubscriptionCard(
                         copied = false
                     }
                 }
-                Text(
+                SubActionText(
                     if (copied) stringResource(R.string.subs_copied) else stringResource(R.string.subs_copy),
-                    color = colors.accent,
-                    fontSize = 15.sp,
-                    modifier = Modifier.clickable {
-                        runCatching {
-                            com.interstellar.proxy.InterstellarApplication.clipboard.setPrimaryClip(
-                                android.content.ClipData.newPlainText("subscription", sub.url),
-                            )
-                        }
-                        copied = true
-                    },
-                )
-                Text(
-                    stringResource(R.string.subs_update),
-                    color = colors.accent,
-                    fontSize = 15.sp,
-                    modifier = Modifier.clickable { onRefresh() },
-                )
+                    colors.accent,
+                ) {
+                    runCatching {
+                        com.interstellar.proxy.InterstellarApplication.clipboard.setPrimaryClip(
+                            android.content.ClipData.newPlainText("subscription", sub.url),
+                        )
+                    }
+                    copied = true
+                }
+                SubActionText(stringResource(R.string.subs_update), colors.accent) { onRefresh() }
             }
-            Text(
-                stringResource(R.string.subs_delete),
-                color = colors.danger,
-                fontSize = 15.sp,
-                modifier = Modifier.clickable { onDelete() },
-            )
+            Spacer(Modifier.weight(1f))
+            SubActionText(stringResource(R.string.subs_delete), colors.danger) { onDelete() }
         }
+    }
+}
+
+/** 订阅卡动作行文字钮：40dp 触控高（规范行内小钮下限）。 */
+@Composable
+private fun SubActionText(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp),
+    ) {
+        Text(text, color = color, fontSize = 15.sp)
     }
 }
 
@@ -611,16 +624,16 @@ private fun EditSubscriptionDialog(
                 placeholder = stringResource(R.string.subs_field_url_optional),
             )
             Spacer(Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MxButton(text = stringResource(R.string.subs_cancel), onClick = onDismiss)
-                Spacer(Modifier.width(10.dp))
+            MxDialogActions {
+                MxButton(
+                    text = stringResource(R.string.subs_cancel),
+                    modifier = Modifier.weight(1f),
+                    onClick = onDismiss,
+                )
                 MxButton(
                     text = stringResource(R.string.subs_save),
                     style = MxButtonStyle.Primary,
+                    modifier = Modifier.weight(1f),
                     onClick = { onSave(name, url) },
                 )
             }
@@ -632,13 +645,18 @@ private fun EditSubscriptionDialog(
 @Composable
 private fun SubscriptionsToast(viewModel: AppViewModel, modifier: Modifier = Modifier) {
     val toast by viewModel.toast.collectAsState()
+    // 底部偏移吃宿主底栏留白（导航 inset + 112 ≥ 100 + inset），
+    // 旧版贴底 18dp 正压在悬浮底栏区间里、会被栏盖住
+    val dockBottom = LocalDockBottomInset.current
     androidx.compose.animation.AnimatedVisibility(
         visible = toast != null,
         enter = slideInVertically(
             tween(240, easing = com.interstellar.proxy.ui.theme.Motion.EaseOutQuart),
         ) { it / 2 } + fadeIn(tween(240)),
         exit = fadeOut(tween(200)) + slideOutVertically(tween(220)) { it / 2 },
-        modifier = modifier.padding(horizontal = 24.dp, vertical = 18.dp),
+        modifier = modifier
+            .padding(horizontal = 24.dp)
+            .padding(bottom = dockBottom),
     ) {
         val t = toast ?: return@AnimatedVisibility
         val colors = LocalInterstellarColors.current

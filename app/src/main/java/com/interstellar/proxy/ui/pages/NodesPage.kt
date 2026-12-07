@@ -59,6 +59,8 @@ import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.config.ConfigBuilder
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
+import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
@@ -394,7 +396,7 @@ fun NodesPage(viewModel: AppViewModel) {
                 textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(36.dp)
+                    .height(40.dp)
                     .clip(searchShape)
                     .background(colors.bgDeep)
                     .padding(horizontal = 12.dp),
@@ -407,7 +409,7 @@ fun NodesPage(viewModel: AppViewModel) {
                             Text(
                                 stringResource(R.string.nodes_search_hint),
                                 color = colors.textTertiary,
-                                fontSize = 13.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -421,7 +423,7 @@ fun NodesPage(viewModel: AppViewModel) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .height(36.dp)
+                    .height(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (badSelected) colors.primaryMuted else colors.bgDeep)
                     .clickable { onlyBadNodes = !onlyBadNodes }
@@ -430,7 +432,7 @@ fun NodesPage(viewModel: AppViewModel) {
                 Text(
                     stringResource(R.string.nodes_filter_bad_only),
                     color = if (badSelected) colors.primary else colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     fontWeight = if (badSelected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                 )
@@ -456,7 +458,7 @@ fun NodesPage(viewModel: AppViewModel) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(if (gridView) colors.primaryMuted else colors.panel)
                     .clickable { viewModel.setNodesGridView(!gridView) },
@@ -483,7 +485,7 @@ fun NodesPage(viewModel: AppViewModel) {
                         // group tab → its own group; main tab → whole pool
                         viewModel.urlTest(if (isMainTab) null else currentTab?.tag, testScopeTags)
                     }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 if (testActive) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -515,12 +517,12 @@ fun NodesPage(viewModel: AppViewModel) {
                         Text(
                             stringResource(R.string.nodes_url_testing),
                             color = colors.primary,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
                 } else {
-                    Text(stringResource(R.string.nodes_url_test), color = colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.nodes_url_test), color = colors.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.width(8.dp))
@@ -537,7 +539,7 @@ fun NodesPage(viewModel: AppViewModel) {
                         }
                         viewModel.tcpPingPool(testScopeTags)
                     }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             ) {
                 if (pinging) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -569,12 +571,12 @@ fun NodesPage(viewModel: AppViewModel) {
                         Text(
                             stringResource(R.string.nodes_ping_running),
                             color = colors.accent,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
                 } else {
-                    Text("Ping", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Ping", color = colors.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -1055,26 +1057,20 @@ private fun NodeDetailSheet(
             Spacer(Modifier.height(14.dp))
             val share = item.node?.let { com.interstellar.proxy.data.subscription.NodeShareLink.encode(it) }
             if (share != null) {
-                Text(
-                    stringResource(R.string.nodes_copy_share_link),
-                    color = colors.accent,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.primaryMuted)
-                        .clickable {
-                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                as android.content.ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("share", share))
-                            android.widget.Toast.makeText(
-                                context,
-                                context.getString(R.string.nodes_share_copied),
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                MxButton(
+                    text = stringResource(R.string.nodes_copy_share_link),
+                    style = MxButtonStyle.Secondary,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                            as android.content.ClipboardManager
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("share", share))
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.nodes_share_copied),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                 )
                 Spacer(Modifier.height(8.dp))
             } else if (item.node != null) {
@@ -1085,17 +1081,11 @@ private fun NodeDetailSheet(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }
-            Text(
-                stringResource(R.string.nodes_select_this),
-                color = colors.primary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.bgDeep)
-                    .clickable(onClick = onSelect)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            MxButton(
+                text = stringResource(R.string.nodes_select_this),
+                style = MxButtonStyle.Primary,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onSelect,
             )
         }
     }
@@ -1231,7 +1221,7 @@ private fun GroupTabRow(
                         RoundedCornerShape(50),
                     )
                     .clickable { onSelect(tab.tag) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Text(
                     // functional group tag — localize for display only

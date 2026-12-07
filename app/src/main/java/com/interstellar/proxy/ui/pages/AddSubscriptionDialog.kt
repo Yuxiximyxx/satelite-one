@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.R
 import com.interstellar.proxy.ui.components.miuix.MxButton
+import com.interstellar.proxy.ui.components.miuix.MxDialogActions
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
@@ -176,49 +177,51 @@ fun AddSubscriptionDialog(
             }
 
             if (mode == "scan") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                ) {
+                MxDialogActions {
                     MxButton(
                         text = stringResource(R.string.adddlg_cancel),
+                        modifier = Modifier.weight(1f),
                         onClick = onDismiss,
                         enabled = !loading,
                     )
                 }
             } else {
                 val enabled = if (mode == "url") url.isNotBlank() else text.isNotBlank()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (loading) {
-                        Text(
-                            stringResource(R.string.adddlg_importing),
-                            color = scheme.onSurfaceVariantSummary,
-                            fontSize = 13.sp,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            size = 18.dp,
-                        )
-                        Spacer(Modifier.width(10.dp))
+                if (loading) {
+                    MxDialogActions {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(R.string.adddlg_importing),
+                                color = scheme.onSurfaceVariantSummary,
+                                fontSize = 13.sp,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                size = 18.dp,
+                            )
+                        }
                         MxButton(
                             text = stringResource(R.string.adddlg_cancel),
                             style = MxButtonStyle.Danger,
+                            modifier = Modifier.weight(1f),
                             onClick = onCancel,
                         )
-                    } else {
+                    }
+                } else {
+                    MxDialogActions {
                         MxButton(
                             text = stringResource(R.string.adddlg_cancel),
+                            modifier = Modifier.weight(1f),
                             onClick = onDismiss,
                         )
-                        Spacer(Modifier.width(10.dp))
                         MxButton(
                             text = stringResource(R.string.adddlg_import),
                             style = MxButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
                             enabled = enabled,
                             onClick = {
                                 if (enabled) {
