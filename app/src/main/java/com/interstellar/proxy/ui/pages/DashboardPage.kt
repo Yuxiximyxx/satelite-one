@@ -17,13 +17,15 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,7 +69,6 @@ import com.interstellar.proxy.ui.components.FaceMark
 import com.interstellar.proxy.ui.components.OrbitHero
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
-import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
 import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
 import com.interstellar.proxy.ui.components.glass.LiquidGlassStatusCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
@@ -151,6 +152,11 @@ fun DashboardPage(
         // + 段间隙 52 + 状态卡内间隙 20 = 220：先给雷达（148 等比缩，下限 84），
         // 余量给间隙（等比缩，下限 35%）；间隙连下限都凑不出（矮屏/分屏）
         // 才回退旧的可滚动布局兜底，主流屏高下恒为一屏不可滚。
+        // 0.5.25：富余留白改沉顶——弹性 Spacer 放在内容列首（标题行之下、
+        // 雷达之上），内容块整体下移，底部只留 dockInset + 8dp 安全量，
+        // 不再像 0.5.24 那样把富余全堆在底栏上方。topClearance 仍作顶栏
+        // 预留估算（状态栏 + 72dp 标题区 ≥ 流内标题行实际高，差额由列首
+        // 弹性 Spacer 吸收）。
         val topClearance = chromeContentTopClearance()
         val dockInset = LocalDockBottomInset.current
         val availHeight = viewportHeight - topClearance - dockInset - 8.dp
@@ -167,280 +173,301 @@ fun DashboardPage(
         val cardSpacerBig = if (fitMode) 12.dp * gapScale else 12.dp
         val cardSpacerSmall = if (fitMode) 8.dp * gapScale else 8.dp
         val scrollState = rememberScrollState()
-        ProgressiveTopChrome(
-            topBar = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                ) {
-                    // 与其余三主页 MxTopBar 同规格：kicker 在上、28sp 大标题在下
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.app_tagline).uppercase(),
-                            color = colors.textTertiary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 2.5.sp,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(R.string.app_name),
-                            color = colors.text,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    LiquidGlassIconButton(
-                        icon = Icons.AutoMirrored.Outlined.TrendingUp,
-                        contentDescription = stringResource(R.string.dash_monitor),
-                        onClick = { onOpenSubPage(SettingsSubPage.Connections) },
-                    )
-                }
-            },
-        ) { contentMod ->
+        // ── 首页顶栏（0.5.25）：删 ProgressiveTopChrome 渐进模糊——首页已一屏
+        // 不滚动，模糊带没有存在意义；顶栏回归普通透明让位（状态栏 inset +
+        // 流内标题行），标题与动作钮直接锐利显示。其余主页/子页的模糊不动。
         Column(
-            modifier = (if (fitMode) contentMod else contentMod.heightIn(min = viewportHeight))
-                .then(if (fitMode) Modifier else Modifier.verticalScroll(scrollState))
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(topClearance))
-
-            // ── Hero：状态驱动的主视觉，点击连接/断开
-            val heroStyle = Settings.heroStyle
-            HeroButton(
-                status = status,
-                enabled = !busy,
-                heroSize = heroSize,
-                style = heroStyle,
-                onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (running) viewModel.stopProxy() else onStart()
-                },
-            )
-
-            Spacer(Modifier.height(gapHero))
-
-            // ── 首页状态大卡（规范 §9.2）：悬浮液态玻璃，上标题下说明，16dp 通栏、与下方 12dp
-            LiquidGlassStatusCard(
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-            // 上标题：连接状态
-            Text(
-                text = when (status) {
-                    Status.Started -> stringResource(R.string.dash_status_connected)
-                    Status.Starting -> stringResource(R.string.dash_connecting)
-                    Status.Stopping -> stringResource(R.string.dash_disconnecting)
-                    Status.Stopped -> stringResource(R.string.dash_status_disconnected)
-                },
-                color = when (status) {
-                    Status.Started -> colors.primary
-                    Status.Starting, Status.Stopping -> colors.warning
-                    Status.Stopped -> colors.text
-                },
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-
-            Spacer(Modifier.height(cardSpacerSmall))
-
-            // 下说明：节点名
-            val connected = status == Status.Started || status == Status.Starting
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val resolvedNode = nodeRowValue(groups, delays, mainGroup, storedSelected)
-            val picking = connected && (resolvedNode == "自动" || resolvedNode == "未选择")
-            // 选择中呼吸动画只在 picking 时运转,其余时间零帧开销
-            val pickPulse = if (picking) {
-                rememberInfiniteTransition(label = "pickPulse").animateFloat(
-                    initialValue = 0.35f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        tween(650, easing = LinearEasing),
-                        RepeatMode.Reverse,
-                    ),
-                    label = "pickAlpha",
-                ).value
-            } else {
-                1f
-            }
-            val nodeTitle = when {
-                picking -> stringResource(R.string.dash_picking)
-                resolvedNode != "未选择" -> with(context) {
-                    when (resolvedNode) {
-                        "自动" -> getString(R.string.group_auto)
-                        else -> com.interstellar.proxy.ui.LocalizedNames.groupName(context, resolvedNode)
-                    }
-                }
-                else -> stringResource(R.string.dash_node_none)
-            }
-            // 固定字号 + 固定行高：节点名长度/状态变化不影响下方布局
-            Text(
-                nodeTitle,
-                color = when {
-                    picking -> colors.textTertiary
-                    else -> colors.text
-                },
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .then(if (picking) Modifier.graphicsLayer { alpha = pickPulse } else Modifier)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onOpenTab(MainTab.Nodes) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-
-            // ── 协议 · 延迟（点击测速）
-            if (running && mainGroup != null) {
-                val delay = delayOf(groups, delays)
-                val delayText = when {
-                    delay <= 0 -> stringResource(R.string.dash_testing)
-                    delay > 65000 -> stringResource(R.string.dash_timeout)
-                    else -> stringResource(R.string.dash_delay_ms, delay)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            ) {
+                // 与其余三主页 MxTopBar 同规格：kicker 在上、28sp 大标题在下
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.app_tagline).uppercase(),
+                        color = colors.textTertiary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 2.5.sp,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.app_name),
+                        color = colors.text,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
-                val protocol = currentLeafTag(groups, delays, mainGroup)?.let { protocolByTag[it] }
-                Spacer(Modifier.height(2.dp))
+                LiquidGlassIconButton(
+                    icon = Icons.AutoMirrored.Outlined.TrendingUp,
+                    contentDescription = stringResource(R.string.dash_monitor),
+                    onClick = { onOpenSubPage(SettingsSubPage.Connections) },
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(if (fitMode) Modifier else Modifier.verticalScroll(scrollState))
+                    .padding(horizontal = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (fitMode) {
+                    // 富余沉顶（0.5.25）：弹性留白落在标题行之下、雷达之上，
+                    // 内容块整体下移；底部只留 dockInset + 安全量（见列尾），
+                    // 不再把富余全堆在底栏上方留出一大片空带。
+                    Spacer(Modifier.weight(1f))
+                }
+
+                // ── Hero：状态驱动的主视觉，点击连接/断开
+                val heroStyle = Settings.heroStyle
+                HeroButton(
+                    status = status,
+                    enabled = !busy,
+                    heroSize = heroSize,
+                    style = heroStyle,
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (running) viewModel.stopProxy() else onStart()
+                    },
+                )
+
+                Spacer(Modifier.height(gapHero))
+
+                // ── 首页状态大卡（规范 §9.2）：悬浮液态玻璃，上标题下说明，16dp 通栏、与下方 12dp
+                LiquidGlassStatusCard(
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                // 上标题：连接状态
                 Text(
-                    listOfNotNull(protocol, delayText).joinToString(" · "),
-                    color = colors.textTertiary,
-                    fontSize = 13.sp,
+                    text = when (status) {
+                        Status.Started -> stringResource(R.string.dash_status_connected)
+                        Status.Starting -> stringResource(R.string.dash_connecting)
+                        Status.Stopping -> stringResource(R.string.dash_disconnecting)
+                        Status.Stopped -> stringResource(R.string.dash_status_disconnected)
+                    },
+                    color = when (status) {
+                        Status.Started -> colors.primary
+                        Status.Starting, Status.Stopping -> colors.warning
+                        Status.Stopped -> colors.text
+                    },
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+
+                Spacer(Modifier.height(cardSpacerSmall))
+
+                // 下说明：节点名
+                val connected = status == Status.Started || status == Status.Starting
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val resolvedNode = nodeRowValue(groups, delays, mainGroup, storedSelected)
+                val picking = connected && (resolvedNode == "自动" || resolvedNode == "未选择")
+                // 选择中呼吸动画只在 picking 时运转,其余时间零帧开销
+                val pickPulse = if (picking) {
+                    rememberInfiniteTransition(label = "pickPulse").animateFloat(
+                        initialValue = 0.35f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            tween(650, easing = LinearEasing),
+                            RepeatMode.Reverse,
+                        ),
+                        label = "pickAlpha",
+                    ).value
+                } else {
+                    1f
+                }
+                val nodeTitle = when {
+                    picking -> stringResource(R.string.dash_picking)
+                    resolvedNode != "未选择" -> with(context) {
+                        when (resolvedNode) {
+                            "自动" -> getString(R.string.group_auto)
+                            else -> com.interstellar.proxy.ui.LocalizedNames.groupName(context, resolvedNode)
+                        }
+                    }
+                    else -> stringResource(R.string.dash_node_none)
+                }
+                // 固定字号 + 固定行高：节点名长度/状态变化不影响下方布局
+                Text(
+                    nodeTitle,
+                    color = when {
+                        picking -> colors.textTertiary
+                        else -> colors.text
+                    },
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
+                        .then(if (picking) Modifier.graphicsLayer { alpha = pickPulse } else Modifier)
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { viewModel.urlTest(null) }
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .clickable { onOpenTab(MainTab.Nodes) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                 )
-            } else {
-                Spacer(Modifier.height(2.dp))
-                // 与运行中的协议行同款内边距,两态行高一致,布局零漂移
-                Text(
-                    when (status) {
-                        Status.Starting -> stringResource(R.string.dash_connecting)
-                        Status.Stopping -> stringResource(R.string.dash_disconnecting)
-                        else -> stringResource(R.string.dash_tap_to_connect)
-                    },
-                    color = colors.textTertiary,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                )
-            }
 
-            Spacer(Modifier.height(cardSpacerBig))
-
-            // ── 状态标签: 路由模式与切换模式是连着时常用快捷入口；
-            // 应用分流只在设置里配置，不再在此重复。
-            val routingLabel = when (routingMode) {
-                "global" -> stringResource(R.string.dash_route_global)
-                "direct" -> stringResource(R.string.dash_route_direct)
-                else -> stringResource(R.string.dash_route_rule)
-            }
-            val switchModeLabel = when (storedSelected) {
-                ConfigBuilder.AUTO_TAG -> stringResource(R.string.dash_mode_auto)
-                ConfigBuilder.SMART_TAG -> stringResource(R.string.dash_mode_smart)
-                else -> stringResource(R.string.dash_mode_manual)
-            }
-            Row(
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                StatusChip(label = stringResource(R.string.dash_label_route), value = routingLabel) {
-                    onOpenSubPage(SettingsSubPage.Proxy)
+                // ── 协议 · 延迟（点击测速）
+                if (running && mainGroup != null) {
+                    val delay = delayOf(groups, delays)
+                    val delayText = when {
+                        delay <= 0 -> stringResource(R.string.dash_testing)
+                        delay > 65000 -> stringResource(R.string.dash_timeout)
+                        else -> stringResource(R.string.dash_delay_ms, delay)
+                    }
+                    val protocol = currentLeafTag(groups, delays, mainGroup)?.let { protocolByTag[it] }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        listOfNotNull(protocol, delayText).joinToString(" · "),
+                        color = colors.textTertiary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { viewModel.urlTest(null) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                    )
+                } else {
+                    Spacer(Modifier.height(2.dp))
+                    // 与运行中的协议行同款内边距,两态行高一致,布局零漂移
+                    Text(
+                        when (status) {
+                            Status.Starting -> stringResource(R.string.dash_connecting)
+                            Status.Stopping -> stringResource(R.string.dash_disconnecting)
+                            else -> stringResource(R.string.dash_tap_to_connect)
+                        },
+                        color = colors.textTertiary,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                    )
                 }
-                Spacer(Modifier.width(10.dp))
-                StatusChip(label = stringResource(R.string.dash_label_switch), value = switchModeLabel) {
-                    onOpenTab(MainTab.Nodes)
+
+                Spacer(Modifier.height(cardSpacerBig))
+
+                // ── 状态标签: 路由模式与切换模式是连着时常用快捷入口；
+                // 应用分流只在设置里配置，不再在此重复。
+                val routingLabel = when (routingMode) {
+                    "global" -> stringResource(R.string.dash_route_global)
+                    "direct" -> stringResource(R.string.dash_route_direct)
+                    else -> stringResource(R.string.dash_route_rule)
                 }
-            }
-
-            // 智能模式状态行只保留告警与进行中/失败阶段；
-            // Healthy / Switched / Keep 会重复标题、延迟和「切换模式」芯片，不再展示。
-            // 展示判定已提升到页级（showSmartLine，一屏化预算按它计高）。
-            if (showSmartLine) {
-                SmartStatusLine(
-                    state = smartState,
-                    running = running,
-                    onClick = { onOpenTab(MainTab.Nodes) },
-                )
-            }
-            } // Column inside glass card
-            } // LiquidGlassStatusCard
-
-            Spacer(Modifier.height(gapAfterCard))
-
-            val coreOrder = listOf(
-                com.interstellar.proxy.core.CoreKind.SINGBOX,
-                com.interstellar.proxy.core.CoreKind.MIHOMO,
-                com.interstellar.proxy.core.CoreKind.XRAY,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    stringResource(R.string.dash_core_label),
-                    color = colors.textTertiary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.sp,
-                    modifier = Modifier.width(30.dp),
-                )
-                MxSegmented(
-                    items = coreOrder.map { it.displayName },
-                    selected = coreOrder.indexOf(coreKind).coerceAtLeast(0),
-                    onSelect = { i ->
-                        val picked = coreOrder[i]
-                        if (!busy && status != Status.Starting) {
-                            viewModel.switchCore(picked)
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    controlHeight = 40.dp,
-                )
-            }
-
-            Spacer(Modifier.height(gapAfterCore))
-
-            // ── 仪表网格：核心 / 流量曲线 / 网络探测 / 订阅
-            val down = Libbox.formatBytes(speed.downlinkPerSecond)
-            val up = Libbox.formatBytes(speed.uplinkPerSecond)
-            val total = Libbox.formatBytes(speed.uplinkTotal + speed.downlinkTotal)
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                InstrumentCard(
-                    caption = stringResource(R.string.dash_caption_core),
-                    modifier = Modifier.weight(1f),
-                    secondary = {
-                        val coreLabel = when (coreKind) {
-                            com.interstellar.proxy.core.CoreKind.MIHOMO -> MIHOMO_VERSION
-                            com.interstellar.proxy.core.CoreKind.XRAY -> XRAY_VERSION_CARD
-                            else -> CORE_VERSION
-                        }
-                        Text(
-                            coreLabel,
-                            color = colors.textTertiary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
+                val switchModeLabel = when (storedSelected) {
+                    ConfigBuilder.AUTO_TAG -> stringResource(R.string.dash_mode_auto)
+                    ConfigBuilder.SMART_TAG -> stringResource(R.string.dash_mode_smart)
+                    else -> stringResource(R.string.dash_mode_manual)
+                }
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    if (running && connectedAt > 0L) {
-                        TickingElapsed(connectedAt) { elapsed ->
+                    StatusChip(label = stringResource(R.string.dash_label_route), value = routingLabel) {
+                        onOpenSubPage(SettingsSubPage.Proxy)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    StatusChip(label = stringResource(R.string.dash_label_switch), value = switchModeLabel) {
+                        onOpenTab(MainTab.Nodes)
+                    }
+                }
+
+                // 智能模式状态行只保留告警与进行中/失败阶段；
+                // Healthy / Switched / Keep 会重复标题、延迟和「切换模式」芯片，不再展示。
+                // 展示判定已提升到页级（showSmartLine，一屏化预算按它计高）。
+                if (showSmartLine) {
+                    SmartStatusLine(
+                        state = smartState,
+                        running = running,
+                        onClick = { onOpenTab(MainTab.Nodes) },
+                    )
+                }
+                } // Column inside glass card
+                } // LiquidGlassStatusCard
+
+                Spacer(Modifier.height(gapAfterCard))
+
+                val coreOrder = listOf(
+                    com.interstellar.proxy.core.CoreKind.SINGBOX,
+                    com.interstellar.proxy.core.CoreKind.MIHOMO,
+                    com.interstellar.proxy.core.CoreKind.XRAY,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(R.string.dash_core_label),
+                        color = colors.textTertiary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.width(30.dp),
+                    )
+                    MxSegmented(
+                        items = coreOrder.map { it.displayName },
+                        selected = coreOrder.indexOf(coreKind).coerceAtLeast(0),
+                        onSelect = { i ->
+                            val picked = coreOrder[i]
+                            if (!busy && status != Status.Starting) {
+                                viewModel.switchCore(picked)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        controlHeight = 40.dp,
+                    )
+                }
+
+                Spacer(Modifier.height(gapAfterCore))
+
+                // ── 仪表网格：核心 / 流量曲线 / 网络探测 / 订阅
+                val down = Libbox.formatBytes(speed.downlinkPerSecond)
+                val up = Libbox.formatBytes(speed.uplinkPerSecond)
+                val total = Libbox.formatBytes(speed.uplinkTotal + speed.downlinkTotal)
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    InstrumentCard(
+                        caption = stringResource(R.string.dash_caption_core),
+                        modifier = Modifier.weight(1f),
+                        secondary = {
+                            val coreLabel = when (coreKind) {
+                                com.interstellar.proxy.core.CoreKind.MIHOMO -> MIHOMO_VERSION
+                                com.interstellar.proxy.core.CoreKind.XRAY -> XRAY_VERSION_CARD
+                                else -> CORE_VERSION
+                            }
                             Text(
-                                elapsed,
+                                coreLabel,
+                                color = colors.textTertiary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    ) {
+                        if (running && connectedAt > 0L) {
+                            TickingElapsed(connectedAt) { elapsed ->
+                                Text(
+                                    elapsed,
+                                    color = colors.text,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                )
+                            }
+                        } else {
+                            Text(
+                                "—",
                                 color = colors.text,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -448,202 +475,192 @@ fun DashboardPage(
                                 maxLines = 1,
                             )
                         }
-                    } else {
-                        Text(
-                            "—",
-                            color = colors.text,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                        )
                     }
-                }
-                val connectionCount = when (coreKind) {
-                    com.interstellar.proxy.core.CoreKind.MIHOMO -> mihomoConnectionCount
-                    else -> activeConnectionCount
-                }
-                InstrumentCard(
-                    caption = stringResource(R.string.dash_caption_traffic),
-                    onClick = { onOpenSubPage(SettingsSubPage.Connections) },
-                    modifier = Modifier.weight(1f),
-                    secondary = {
-                        Text(
-                            stringResource(R.string.dash_traffic_summary, total, connectionCount),
-                            color = colors.textTertiary,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                ) {
-                    // 两行堆叠：半宽卡里横排必挤掉单位（审计 E3），纵排保 ↓/↑ 值+单位完整
-                    Column {
-                        Text(
-                            "↓ $down/s",
-                            color = colors.success,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            "↑ $up/s",
-                            color = colors.danger,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                        )
+                    val connectionCount = when (coreKind) {
+                        com.interstellar.proxy.core.CoreKind.MIHOMO -> mihomoConnectionCount
+                        else -> activeConnectionCount
                     }
-                }
-            }
-
-            Spacer(Modifier.height(gapRows))
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                InstrumentCard(
-                    caption = stringResource(R.string.dash_caption_probe),
-                    onClick = {
-                        val knownIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
-                            ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
-                        if (knownIp == null && probe !is ProbeState.Running) {
-                            viewModel.probeNetwork()
-                        }
-                        showIpRisk = true
-                    },
-                    modifier = Modifier.weight(1f),
-                    secondary = {
-                        val sp = probe
-                        if (sp is ProbeState.Done) {
+                    InstrumentCard(
+                        caption = stringResource(R.string.dash_caption_traffic),
+                        onClick = { onOpenSubPage(SettingsSubPage.Connections) },
+                        modifier = Modifier.weight(1f),
+                        secondary = {
                             Text(
-                                listOfNotNull(
-                                    localizedCountryName(sp.result.country),
-                                    stringResource(R.string.dash_delay_ms, sp.result.latencyMs),
-                                    if (sp.result.viaProxy) stringResource(R.string.dash_probe_via_proxy) else stringResource(R.string.dash_probe_direct),
-                                ).joinToString(" · "),
+                                stringResource(R.string.dash_traffic_summary, total, connectionCount),
+                                color = colors.textTertiary,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    ) {
+                        // 两行堆叠：半宽卡里横排必挤掉单位（审计 E3），纵排保 ↓/↑ 值+单位完整
+                        Column {
+                            Text(
+                                "↓ $down/s",
+                                color = colors.success,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "↑ $up/s",
+                                color = colors.danger,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(gapRows))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    InstrumentCard(
+                        caption = stringResource(R.string.dash_caption_probe),
+                        onClick = {
+                            val knownIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
+                                ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
+                            if (knownIp == null && probe !is ProbeState.Running) {
+                                viewModel.probeNetwork()
+                            }
+                            showIpRisk = true
+                        },
+                        modifier = Modifier.weight(1f),
+                        secondary = {
+                            val sp = probe
+                            if (sp is ProbeState.Done) {
+                                Text(
+                                    listOfNotNull(
+                                        localizedCountryName(sp.result.country),
+                                        stringResource(R.string.dash_delay_ms, sp.result.latencyMs),
+                                        if (sp.result.viaProxy) stringResource(R.string.dash_probe_via_proxy) else stringResource(R.string.dash_probe_direct),
+                                    ).joinToString(" · "),
+                                    color = colors.textTertiary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        },
+                    ) {
+                        when (val p = probe) {
+                            ProbeState.Running -> Text(
+                                stringResource(R.string.dash_probing),
+                                color = colors.textTertiary,
+                                fontSize = 15.sp,
+                                fontFamily = FontFamily.Monospace,
+                            )
+
+                            is ProbeState.Done -> Text(
+                                p.result.ip,
+                                color = colors.text,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+
+                            is ProbeState.Failed -> Text(
+                                stringResource(R.string.dash_probe_failed),
+                                color = colors.warning,
+                                fontSize = 12.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+
+                            ProbeState.Idle -> Text(
+                                stringResource(R.string.dash_probe_idle),
+                                color = colors.textTertiary,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
+                    val activeSub = subscriptions.find { it.id == activeSubscriptionId }
+                    val quotaSubs = if (mixEnabled) {
+                        subscriptions.filter { it.id in mixSubscriptionIds }
+                    } else {
+                        listOfNotNull(activeSub)
+                    }
+                    val pool = remember(quotaSubs) { quotaSubs.sumOf { it.nodes.size } }
+                    val used = quotaSubs.sumOf { it.uploadBytes + it.downloadBytes }
+                    val totalBytes = quotaSubs.sumOf { it.totalBytes }
+                    val label = when {
+                        mixEnabled && quotaSubs.isNotEmpty() -> stringResource(R.string.dash_mix_subs, quotaSubs.size)
+                        activeSub != null -> activeSub.name
+                        else -> stringResource(R.string.dash_subs_none)
+                    }
+                    InstrumentCard(
+                        caption = stringResource(R.string.dash_caption_subs),
+                        onClick = { onOpenTab(MainTab.Subscriptions) },
+                        modifier = Modifier.weight(1f),
+                        secondary = {
+                            if (totalBytes > 0) {
+                                val fraction = (used.toFloat() / totalBytes).coerceIn(0f, 1f)
+                                val barColor = when {
+                                    fraction >= 0.9f -> colors.danger
+                                    fraction >= 0.7f -> colors.warning
+                                    else -> colors.primary
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(androidx.compose.ui.graphics.lerp(colors.bgDeep, colors.text, 0.18f)),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(fraction)
+                                            .height(5.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(barColor),
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            Text(
+                                if (totalBytes > 0) {
+                                    stringResource(R.string.dash_sub_nodes_quota, pool, Libbox.formatBytes(used), Libbox.formatBytes(totalBytes))
+                                } else {
+                                    stringResource(R.string.dash_sub_nodes, pool)
+                                },
                                 color = colors.textTertiary,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                    },
-                ) {
-                    when (val p = probe) {
-                        ProbeState.Running -> Text(
-                            stringResource(R.string.dash_probing),
-                            color = colors.textTertiary,
-                            fontSize = 15.sp,
-                            fontFamily = FontFamily.Monospace,
-                        )
-
-                        is ProbeState.Done -> Text(
-                            p.result.ip,
+                        },
+                    ) {
+                        Text(
+                            label,
                             color = colors.text,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                        )
-
-                        is ProbeState.Failed -> Text(
-                            stringResource(R.string.dash_probe_failed),
-                            color = colors.warning,
-                            fontSize = 12.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-
-                        ProbeState.Idle -> Text(
-                            stringResource(R.string.dash_probe_idle),
-                            color = colors.textTertiary,
-                            fontSize = 13.sp,
                         )
                     }
                 }
-                val activeSub = subscriptions.find { it.id == activeSubscriptionId }
-                val quotaSubs = if (mixEnabled) {
-                    subscriptions.filter { it.id in mixSubscriptionIds }
-                } else {
-                    listOfNotNull(activeSub)
-                }
-                val pool = remember(quotaSubs) { quotaSubs.sumOf { it.nodes.size } }
-                val used = quotaSubs.sumOf { it.uploadBytes + it.downloadBytes }
-                val totalBytes = quotaSubs.sumOf { it.totalBytes }
-                val label = when {
-                    mixEnabled && quotaSubs.isNotEmpty() -> stringResource(R.string.dash_mix_subs, quotaSubs.size)
-                    activeSub != null -> activeSub.name
-                    else -> stringResource(R.string.dash_subs_none)
-                }
-                InstrumentCard(
-                    caption = stringResource(R.string.dash_caption_subs),
-                    onClick = { onOpenTab(MainTab.Subscriptions) },
-                    modifier = Modifier.weight(1f),
-                    secondary = {
-                        if (totalBytes > 0) {
-                            val fraction = (used.toFloat() / totalBytes).coerceIn(0f, 1f)
-                            val barColor = when {
-                                fraction >= 0.9f -> colors.danger
-                                fraction >= 0.7f -> colors.warning
-                                else -> colors.primary
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(androidx.compose.ui.graphics.lerp(colors.bgDeep, colors.text, 0.18f)),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(fraction)
-                                        .height(5.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(barColor),
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                        }
-                        Text(
-                            if (totalBytes > 0) {
-                                stringResource(R.string.dash_sub_nodes_quota, pool, Libbox.formatBytes(used), Libbox.formatBytes(totalBytes))
-                            } else {
-                                stringResource(R.string.dash_sub_nodes, pool)
-                            },
-                            color = colors.textTertiary,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                ) {
-                    Text(
-                        label,
-                        color = colors.text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
 
-            // 一屏模式：弹性留白吃掉高屏富余（内容顶对齐、余量沉底作底栏呼吸）；
-            // 回退模式：照旧用底栏滚动留白
-            if (fitMode) {
-                Spacer(Modifier.weight(1f))
-            } else {
-                DockScrollBottomSpacer()
-            }
-        }
-        } // ProgressiveTopChrome
+                // 一屏模式：底部只留 Dock 留白 + 安全量（与段间隙同量级），富余
+                // 已由列首弹性留白沉到内容上方；回退模式：照旧用底栏滚动留白
+                if (fitMode) {
+                    Spacer(Modifier.height(dockInset + 8.dp))
+                } else {
+                    DockScrollBottomSpacer()
+                }
+            } // 内容列
+        } // 顶栏 + 内容根列
         val exitIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
             ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
         IpRiskSheet(
