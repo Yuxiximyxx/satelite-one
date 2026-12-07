@@ -226,20 +226,20 @@ fun FloatingGlassBar(
     } else {
         Color(0xFFFAFAFA).copy(alpha = 0.48f)
     }
-    // 选中药丸（规范 §3 定版）：深色调液态玻璃基底 + 浅字/浅图标，两主题统一。
-    // 深色：黑膜 α0.30——旧 α0.12 压在栏体 tint（#121212 α0.48）上明度差太小、
-    // 轮廓糊成一团；0.30 仍有七成透光、靠透镜/高光基线撑玻璃感，不成黑洞。
-    // 浅色：深色基底 α0.58——0.5.23 的 α0.85 真机渲成近实心黑团（小乐反馈
-    // 「太黑了吧」）：深色调 ≠ 实心黑，降到 0.58 让栏体磨砂隐约透出、透镜
-    // 折射与高光得以显形，是「深色的玻璃」而不是黑砖；旧黑膜 α0.08 渲成
-    // 浅灰大团 + 深字，与定版口径正好装反，勿回退。
+    // 选中药丸（规范 §3「药丸统一配方」，0.5.26 起与魔方逐参数
+    // 对齐）：深色调液态玻璃基底 + 浅字/浅图标，两主题统一。
+    // 深色：黑膜 α0.30（与魔方同值）——压在栏体 tint（#121212
+    // α0.48）上比栏体再暗一档、轮廓可辨，七成透光不成黑洞。
+    // 浅色：#17171C α0.45——魔方浅色膜只有黑 α0.16、近透明，
+    // 小乐要带深色调版：0.45 压在浅栏体上明显是深色调，同时
+    // 过半采样纹理透出，满格折射的放大与色散清晰可见。旧值
+    // α0.85 是实心黑团、α0.58 配旧弱透镜（10/14dp×q）时折射
+    // 被压平，两个旧值都勿回退。
     val pillColor = if (darkBar) {
         Color.Black.copy(alpha = 0.30f)
     } else {
-        Color(0xFF17171C).copy(alpha = 0.58f)
+        Color(0xFF17171C).copy(alpha = 0.45f)
     }
-    // 按压时药丸基底的保留下限：浅色下基底若随 press 淡尽，浅字会落在浅栏上读不出
-    val pillMinAlpha = if (darkBar) 0f else 0.70f
     val idleContent = if (darkBar) Color(0xFFF2F2F7) else Color(0xFF3A3A3C)
     val accent = scheme.primary
     // 选中态内容色：深色沿用 accent；浅色药丸是深色基底，选中字/图标转浅色（§3）
@@ -465,35 +465,45 @@ fun FloatingGlassBar(
                     .padding(DOCK_INNER_PADDING),
             ) {
                 // 药丸：只采样页面 backdrop（取舍见函数头注释）。
-                // 透镜/高光/内阴影静止保留一档弱基线（q 下限 0.35），
-                // 拖动在此之上增幅——旧版全部 ×pressProgress，静止时
-                // 药丸是一片平膜、没有液态感（§6.1）。
+                // 统一配方（规范 §3「药丸统一配方」，0.5.26 与魔方
+                // v1.11.31 逐参数对齐）：透镜常驻满格 24/24 带色散，
+                // 按压时在常驻值之上再 +10/14 放大；高光常驻 0.85；
+                // 内阴影 8dp×(0.5+0.5p) / α(0.5+0.5p)；投影
+                // α0.25+0.75p；叠膜常驻、按压只略减（×(1−0.3p)）。
+                // 旧版弱透镜（10/14dp×q、静止有效约 3.5/4.9dp）把
+                // 折射压平、药丸只剩平膜，与魔方同库同路却两样，
+                // 就是小乐点名的不一致，勿回退。
                 val pillModifier = if (glass) {
                     Modifier.drawBackdrop(
                         backdrop = backdrop,
                         shape = { shape },
                         effects = {
                             val p = dampedDragAnimation.pressProgress
-                            val q = 0.35f + 0.65f * p
                             lens(
-                                refractionHeight = 10.dp.toPx() * q,
-                                refractionAmount = 14.dp.toPx() * q,
+                                refractionHeight = min(
+                                    24.dp.toPx() + 10.dp.toPx() * p,
+                                    size.minDimension / 2f,
+                                ),
+                                refractionAmount = min(
+                                    24.dp.toPx() + 14.dp.toPx() * p,
+                                    size.minDimension,
+                                ),
                                 chromaticAberration = true,
                             )
                         },
-                        highlight = {
-                            val p = dampedDragAnimation.pressProgress
-                            Highlight(
-                                alpha = 0.85f * (0.35f + 0.65f * p),
-                            )
-                        },
+                        highlight = { Highlight(alpha = 0.85f) },
                         shadow = {
-                            Shadow(alpha = dampedDragAnimation.pressProgress)
+                            Shadow(
+                                alpha = 0.25f +
+                                    0.75f * dampedDragAnimation.pressProgress,
+                            )
                         },
                         innerShadow = {
                             val p = dampedDragAnimation.pressProgress
-                            val q = 0.35f + 0.65f * p
-                            InnerShadow(radius = 8.dp * q, alpha = q)
+                            InnerShadow(
+                                radius = 8.dp * (0.5f + 0.5f * p),
+                                alpha = 0.5f + 0.5f * p,
+                            )
                         },
                         layerBlock = {
                             scaleX = dampedDragAnimation.scaleX
@@ -504,10 +514,9 @@ fun FloatingGlassBar(
                         },
                         onDrawSurface = {
                             val p = dampedDragAnimation.pressProgress
-                            drawRect(
-                                pillColor,
-                                alpha = (1f - p) + p * pillMinAlpha,
-                            )
+                            // 深色调叠膜常驻（按压时只略减，
+                            // 不淡到为零）
+                            drawRect(pillColor, alpha = 1f - 0.3f * p)
                             drawRect(Color.Black.copy(alpha = 0.03f * p))
                         },
                     )
