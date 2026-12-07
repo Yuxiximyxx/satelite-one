@@ -78,6 +78,7 @@ import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
 import com.interstellar.proxy.core.CoreGroup
 import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 
 private const val CORE_VERSION = "sing-box 1.14.0"
 private const val MIHOMO_VERSION = "mihomo v1.19.30"
@@ -110,6 +111,16 @@ fun DashboardPage(
     val coreKind by viewModel.coreKind.collectAsState()
     val mihomoConnectionCount by viewModel.mihomoConnectionCount.collectAsState()
     val probe by viewModel.probe.collectAsState()
+    val smartState by viewModel.smartState.collectAsState()
+    // 智能模式状态行是否展示（与状态卡内渲染同一判定，提升到页级供一屏化预算计高）
+    val smartPhase = smartState.phase
+    val showSmartLine = storedSelected == ConfigBuilder.SMART_TAG && (smartState.alert != null ||
+        smartPhase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Patrolling ||
+        smartPhase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.PatrolError ||
+        smartPhase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.PingScan ||
+        smartPhase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.RealTest ||
+        smartPhase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Cooldown ||
+        smartPhase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Failed)
     var showIpRisk by remember { mutableStateOf(false) }
     val running = status == Status.Started
     val activeConnectionCount = connections.count { !it.closed }
@@ -132,8 +143,30 @@ fun DashboardPage(
     // 左右滑动切换 dock tab 的手势由 MainActivity 在 tab 根页统一挂载
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
-        // 雷达图压矮（0.5.23 审计 E4）：196→148，状态卡明显上移；图形设计本身不动
-        val heroSize = 148.dp.coerceAtMost(maxWidth - 140.dp)
+        // ── 首页一屏化（0.5.24，小乐拍板换思路：不再纠缠顶栏模糊，整页装进一屏）──
+        // 预算模型：可用高 = 屏高 − 顶栏留白 − 底栏留白 − 8dp 安全量。
+        // 固定块（不缩放，0.5.23 定的字号/触控规格不动）：状态卡骨架 ≈177
+        // （内边距 32 + 标题 24 + 节点行 45 + 协议行 36 + 双胶囊 40）+ 内核行 40
+        // + 仪表卡两行 208 = 425；智能状态行出现时 +24。可缩放池 = 雷达 148
+        // + 段间隙 52 + 状态卡内间隙 20 = 220：先给雷达（148 等比缩，下限 84），
+        // 余量给间隙（等比缩，下限 35%）；间隙连下限都凑不出（矮屏/分屏）
+        // 才回退旧的可滚动布局兜底，主流屏高下恒为一屏不可滚。
+        val topClearance = chromeContentTopClearance()
+        val dockInset = LocalDockBottomInset.current
+        val availHeight = viewportHeight - topClearance - dockInset - 8.dp
+        val fixedCore = 425.dp + if (showSmartLine) 24.dp else 0.dp
+        val heroFit = (148.dp * ((availHeight - fixedCore) / 220.dp)).coerceIn(84.dp, 148.dp)
+        val gapPool = availHeight - fixedCore - heroFit
+        val gapScale = (gapPool / 72.dp).coerceIn(0.35f, 1f)
+        val fitMode = gapPool >= 72.dp * 0.35f
+        val heroSize = (if (fitMode) heroFit else 148.dp).coerceAtMost(maxWidth - 140.dp)
+        val gapHero = if (fitMode) 12.dp * gapScale else 12.dp
+        val gapAfterCard = if (fitMode) 12.dp * gapScale else 12.dp
+        val gapAfterCore = if (fitMode) 16.dp * gapScale else 16.dp
+        val gapRows = if (fitMode) 12.dp * gapScale else 12.dp
+        val cardSpacerBig = if (fitMode) 12.dp * gapScale else 12.dp
+        val cardSpacerSmall = if (fitMode) 8.dp * gapScale else 8.dp
+        val scrollState = rememberScrollState()
         ProgressiveTopChrome(
             topBar = {
                 Row(
@@ -168,13 +201,12 @@ fun DashboardPage(
             },
         ) { contentMod ->
         Column(
-            modifier = contentMod
-                .heightIn(min = viewportHeight)
-                .verticalScroll(rememberScrollState())
+            modifier = (if (fitMode) contentMod else contentMod.heightIn(min = viewportHeight))
+                .then(if (fitMode) Modifier else Modifier.verticalScroll(scrollState))
                 .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(chromeContentTopClearance()))
+            Spacer(Modifier.height(topClearance))
 
             // ── Hero：状态驱动的主视觉，点击连接/断开
             val heroStyle = Settings.heroStyle
@@ -189,7 +221,7 @@ fun DashboardPage(
                 },
             )
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gapHero))
 
             // ── 首页状态大卡（规范 §9.2）：悬浮液态玻璃，上标题下说明，16dp 通栏、与下方 12dp
             LiquidGlassStatusCard(
@@ -216,7 +248,7 @@ fun DashboardPage(
                 fontWeight = FontWeight.SemiBold,
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(cardSpacerSmall))
 
             // 下说明：节点名
             val connected = status == Status.Started || status == Status.Starting
@@ -302,7 +334,7 @@ fun DashboardPage(
                 )
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(cardSpacerBig))
 
             // ── 状态标签: 路由模式与切换模式是连着时常用快捷入口；
             // 应用分流只在设置里配置，不再在此重复。
@@ -332,28 +364,18 @@ fun DashboardPage(
 
             // 智能模式状态行只保留告警与进行中/失败阶段；
             // Healthy / Switched / Keep 会重复标题、延迟和「切换模式」芯片，不再展示。
-            if (storedSelected == ConfigBuilder.SMART_TAG) {
-                val smartState by viewModel.smartState.collectAsState()
-                val phase = smartState.phase
-                val showSmartLine = smartState.alert != null ||
-                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Patrolling ||
-                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.PatrolError ||
-                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.PingScan ||
-                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.RealTest ||
-                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Cooldown ||
-                    phase is com.interstellar.proxy.ui.SmartSwitchEngine.SmartPhase.Failed
-                if (showSmartLine) {
-                    SmartStatusLine(
-                        state = smartState,
-                        running = running,
-                        onClick = { onOpenTab(MainTab.Nodes) },
-                    )
-                }
+            // 展示判定已提升到页级（showSmartLine，一屏化预算按它计高）。
+            if (showSmartLine) {
+                SmartStatusLine(
+                    state = smartState,
+                    running = running,
+                    onClick = { onOpenTab(MainTab.Nodes) },
+                )
             }
             } // Column inside glass card
             } // LiquidGlassStatusCard
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gapAfterCard))
 
             val coreOrder = listOf(
                 com.interstellar.proxy.core.CoreKind.SINGBOX,
@@ -386,7 +408,7 @@ fun DashboardPage(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(gapAfterCore))
 
             // ── 仪表网格：核心 / 流量曲线 / 网络探测 / 订阅
             val down = Libbox.formatBytes(speed.downlinkPerSecond)
@@ -479,7 +501,7 @@ fun DashboardPage(
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(gapRows))
 
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -613,7 +635,13 @@ fun DashboardPage(
                 }
             }
 
-            DockScrollBottomSpacer()
+            // 一屏模式：弹性留白吃掉高屏富余（内容顶对齐、余量沉底作底栏呼吸）；
+            // 回退模式：照旧用底栏滚动留白
+            if (fitMode) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                DockScrollBottomSpacer()
+            }
         }
         } // ProgressiveTopChrome
         val exitIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }

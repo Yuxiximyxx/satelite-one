@@ -228,15 +228,18 @@ fun FloatingGlassBar(
     }
     // 选中药丸（规范 §3 定版）：深色调液态玻璃基底 + 浅字/浅图标，两主题统一。
     // 深色：黑膜 α0.30——旧 α0.12 压在栏体 tint（#121212 α0.48）上明度差太小、
-    // 轮廓糊成一团；浅色：深色基底 α0.85——旧黑膜 α0.08 渲成浅灰大团 + 深字，
-    // 与定版口径正好装反。
+    // 轮廓糊成一团；0.30 仍有七成透光、靠透镜/高光基线撑玻璃感，不成黑洞。
+    // 浅色：深色基底 α0.58——0.5.23 的 α0.85 真机渲成近实心黑团（小乐反馈
+    // 「太黑了吧」）：深色调 ≠ 实心黑，降到 0.58 让栏体磨砂隐约透出、透镜
+    // 折射与高光得以显形，是「深色的玻璃」而不是黑砖；旧黑膜 α0.08 渲成
+    // 浅灰大团 + 深字，与定版口径正好装反，勿回退。
     val pillColor = if (darkBar) {
         Color.Black.copy(alpha = 0.30f)
     } else {
-        Color(0xFF17171C).copy(alpha = 0.85f)
+        Color(0xFF17171C).copy(alpha = 0.58f)
     }
     // 按压时药丸基底的保留下限：浅色下基底若随 press 淡尽，浅字会落在浅栏上读不出
-    val pillMinAlpha = if (darkBar) 0f else 0.55f
+    val pillMinAlpha = if (darkBar) 0f else 0.70f
     val idleContent = if (darkBar) Color(0xFFF2F2F7) else Color(0xFF3A3A3C)
     val accent = scheme.primary
     // 选中态内容色：深色沿用 accent；浅色药丸是深色基底，选中字/图标转浅色（§3）
