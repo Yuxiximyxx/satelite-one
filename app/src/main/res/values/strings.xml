@@ -179,6 +179,7 @@
     <string name="dash_caption_core">核心</string>
     <string name="dash_caption_traffic">流量</string>
     <string name="dash_traffic_summary">Σ %1$s · %2$d 连接</string>
+    <string name="dash_traffic_total">累计 %1$s</string>
     <string name="dash_caption_probe">出口网络</string>
     <string name="dash_probe_via_proxy">经代理</string>
     <string name="dash_probe_direct">直连</string>

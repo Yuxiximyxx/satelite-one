@@ -96,8 +96,8 @@ import com.interstellar.proxy.ui.components.miuix.MxCardRadius
 import com.interstellar.proxy.ui.components.miuix.MxInnerRadius
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
-import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
-import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
+import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
+import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.localizedGroupName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
@@ -464,7 +464,7 @@ fun NodesPage(viewModel: AppViewModel) {
         }
     }
 
-    ProgressiveTopChrome(
+    ScrollTopChrome(
         topBar = {
             MxTopBar(
                 kicker = "NODES",
@@ -477,7 +477,7 @@ fun NodesPage(viewModel: AppViewModel) {
     Column(
         modifier = contentMod.padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(chromeContentTopClearance()))
+        Spacer(Modifier.height(topChromeClearance()))
 
         val initialPageIndex = pages.indexOfFirst { it.tag == (activeTab ?: mainGroup?.tag) }
             .let { if (it < 0) 0 else it }
@@ -954,7 +954,7 @@ fun NodesPage(viewModel: AppViewModel) {
             }
         }
     }
-    } // ProgressiveTopChrome
+    } // ScrollTopChrome
 }
 
 @OptIn(ExperimentalFoundationApi::class)

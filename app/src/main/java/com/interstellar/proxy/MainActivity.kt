@@ -109,8 +109,8 @@ import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 import com.interstellar.proxy.ui.components.dock.subPageScrollBottomInset
 import com.interstellar.proxy.ui.components.glass.LocalLayerBackdrop
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
-import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
-import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
+import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
+import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -374,7 +374,7 @@ fun AppRoot(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .windowInsetsPadding(
-                                    // §1 沉浸：内容伸进状态栏；标题避让由 ProgressiveTopChrome 处理
+                                    // §1 沉浸：内容伸进状态栏；标题避让由 ScrollTopChrome 处理
                                     WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
                                 ),
                         ) {
@@ -555,7 +555,7 @@ private fun SubPageContainer(
     val scheme = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
     androidx.activity.compose.BackHandler { onBack() }
     // 底部留白由内容侧 LocalDockBottomInset；顶栏 §6.6 渐进模糊。
-    ProgressiveTopChrome(
+    ScrollTopChrome(
         topBar = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -585,7 +585,7 @@ private fun SubPageContainer(
         // 钻进模糊带与标题行打架（日志页大标题被盖、DNS 添加钮贴状态栏）。
         Box(
             modifier = contentMod.padding(
-                top = chromeContentTopClearance(SUBPAGE_TITLE_BLOCK),
+                top = topChromeClearance(SUBPAGE_TITLE_BLOCK),
             ),
         ) {
             content()

@@ -71,8 +71,8 @@ import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
-import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
-import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
+import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
+import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
@@ -138,7 +138,7 @@ fun SettingsPage(
         else -> themeMode
     }
 
-    ProgressiveTopChrome(
+    ScrollTopChrome(
         topBar = {
             MxTopBar(
                 kicker = "PREFERENCES",
@@ -153,7 +153,7 @@ fun SettingsPage(
             .padding(horizontal = 16.dp),
     ) {
         // 给固定顶栏留空，内容可从栏下滚过
-        Spacer(Modifier.height(chromeContentTopClearance()))
+        Spacer(Modifier.height(topChromeClearance()))
 
         // ---- 常用：主题与开机后自动连接直接在一级页操作 ----
         PrefSectionLabel(stringResource(R.string.settings_section_frequent))
@@ -238,7 +238,7 @@ fun SettingsPage(
         DockScrollBottomSpacer()
     }
     }
-} // ProgressiveTopChrome
+} // ScrollTopChrome
 
 /** 外观二级页：主题色与语言（主题模式留一级页常用区）。 */
 @Composable

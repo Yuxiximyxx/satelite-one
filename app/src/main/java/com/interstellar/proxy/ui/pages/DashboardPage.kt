@@ -64,8 +64,8 @@ import com.interstellar.proxy.ui.components.glass.LiquidGlassSurface
 import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
-import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
-import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
+import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
+import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.localizedCountryName
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -136,11 +136,12 @@ fun DashboardPage(
     // 左右滑动切换 dock tab 的手势由 MainActivity 在 tab 根页统一挂载
     Box(modifier = Modifier.fillMaxSize()) {
         // ── 首页（0.5.27，按 B 稿效果图全推翻重做）：雷达/笑脸 Hero 删除，
-        // 启停入口改为状态卡右侧的圆形玻璃电源钮；顶栏渐进模糊恢复
-        // （ProgressiveTopChrome，与其他主页一致）；页面恢复可滚动，
+        // 启停入口改为状态卡右侧的圆形玻璃电源钮；顶栏渐进模糊走
+        // ScrollTopChrome（0.5.32 重写：滚动驱动，静止时带子不存在，
+        // 与其他页面共用同一套）；页面恢复可滚动，
         // 一屏预算制（雷达缩放/弹性沉顶）整套撤销。布局按规范：
         // 内容边距 16、卡间隙 12、卡内边距 16，底部消费 Dock 留白。
-        ProgressiveTopChrome(
+        ScrollTopChrome(
             topBar = {
                 MxTopBar(
                     kicker = stringResource(R.string.app_tagline).uppercase(),
@@ -161,7 +162,7 @@ fun DashboardPage(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
-                Spacer(Modifier.height(chromeContentTopClearance()))
+                Spacer(Modifier.height(topChromeClearance()))
 
                 // ── 状态卡（规范 §9.2 悬浮液态玻璃）：左信息列 + 右电源钮。
                 // 左：状态行（圆点 + 已连接/未连接）→ 节点名 → 协议 · 延迟；
@@ -394,7 +395,10 @@ fun DashboardPage(
 
                 Spacer(Modifier.height(12.dp))
 
-                // ── 流量整幅卡：↓/↑ 大字两行 + 总量 · 连接数
+                // ── 流量整幅卡（0.5.32 排版重排）：旧版 ↓/↑ 两行大字
+                // 全堆在左列、右半张卡空着。现：标题行左标签 + 右总量
+                // 摘要；读数改双列——↓ 左半、↑ 右半，每列大速率下带
+                // 该方向累计量小字，横向纵向都用满卡面。数据口径不变。
                 val down = Libbox.formatBytes(speed.downlinkPerSecond)
                 val up = Libbox.formatBytes(speed.uplinkPerSecond)
                 val total = Libbox.formatBytes(speed.uplinkTotal + speed.downlinkTotal)
@@ -407,41 +411,72 @@ fun DashboardPage(
                     onClick = { onOpenSubPage(SettingsSubPage.Connections) },
                     contentPadding = 16.dp,
                 ) {
-                    Text(
-                        stringResource(R.string.dash_caption_traffic),
-                        color = colors.textTertiary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 1.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    // 两行堆叠：值+单位完整显示（0.5.23 审计口径，整幅后更不许挤）
-                    Text(
-                        "↓ $down/s",
-                        color = colors.success,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "↑ $up/s",
-                        color = colors.danger,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.dash_traffic_summary, total, connectionCount),
-                        color = colors.textTertiary,
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(R.string.dash_caption_traffic),
+                            color = colors.textTertiary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 1.sp,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            stringResource(R.string.dash_traffic_summary, total, connectionCount),
+                            color = colors.textTertiary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "↓ $down/s",
+                                color = colors.success,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(
+                                    R.string.dash_traffic_total,
+                                    Libbox.formatBytes(speed.downlinkTotal),
+                                ),
+                                color = colors.textTertiary,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "↑ $up/s",
+                                color = colors.danger,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(
+                                    R.string.dash_traffic_total,
+                                    Libbox.formatBytes(speed.uplinkTotal),
+                                ),
+                                color = colors.textTertiary,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -556,7 +591,7 @@ fun DashboardPage(
 
                 Spacer(Modifier.height(12.dp))
 
-                // ── 订阅整幅卡：名称行 → 进度条 → 节点数 · 用量行
+                // ── 订阅整幅卡：标题行（标签 + 节点/用量摘要）→ 名称 → 进度条
                 val activeSub = subscriptions.find { it.id == activeSubscriptionId }
                 val quotaSubs = if (mixEnabled) {
                     subscriptions.filter { it.id in mixSubscriptionIds }
@@ -576,13 +611,33 @@ fun DashboardPage(
                     onClick = { onOpenTab(MainTab.Subscriptions) },
                     contentPadding = 16.dp,
                 ) {
-                    Text(
-                        stringResource(R.string.dash_caption_subs),
-                        color = colors.textTertiary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 1.sp,
-                    )
+                    // 标题行：左标签 + 右节点/用量摘要（0.5.32 排版重排：
+                    // 摘要从卡底独占一行上提到标题行右侧，卡面横向用满；
+                    // 卡内只剩名称 + 进度条，高度贴合内容、不留死区）
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            stringResource(R.string.dash_caption_subs),
+                            color = colors.textTertiary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 1.sp,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (totalBytes > 0) {
+                                stringResource(R.string.dash_sub_nodes_quota, pool, Libbox.formatBytes(used), Libbox.formatBytes(totalBytes))
+                            } else {
+                                stringResource(R.string.dash_sub_nodes, pool)
+                            },
+                            color = colors.textTertiary,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         label,
@@ -619,18 +674,6 @@ fun DashboardPage(
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        if (totalBytes > 0) {
-                            stringResource(R.string.dash_sub_nodes_quota, pool, Libbox.formatBytes(used), Libbox.formatBytes(totalBytes))
-                        } else {
-                            stringResource(R.string.dash_sub_nodes, pool)
-                        },
-                        color = colors.textTertiary,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
 
                 DockScrollBottomSpacer()

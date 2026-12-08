@@ -179,6 +179,7 @@
     <string name="dash_caption_core">Core</string>
     <string name="dash_caption_traffic">Traffic</string>
     <string name="dash_traffic_summary">Σ %1$s · %2$d conns</string>
+    <string name="dash_traffic_total">Total %1$s</string>
     <string name="dash_caption_probe">Exit network</string>
     <string name="dash_probe_via_proxy">Via proxy</string>
     <string name="dash_probe_direct">Direct</string>

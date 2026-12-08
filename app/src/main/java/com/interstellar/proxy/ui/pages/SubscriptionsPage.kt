@@ -72,8 +72,8 @@ import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTextField
 import com.interstellar.proxy.ui.components.miuix.MxToggleRow
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
-import com.interstellar.proxy.ui.components.miuix.ProgressiveTopChrome
-import com.interstellar.proxy.ui.components.miuix.chromeContentTopClearance
+import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
+import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
@@ -125,7 +125,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
             onRefresh = { viewModel.refreshAll() },
             modifier = Modifier.fillMaxSize(),
         ) {
-        ProgressiveTopChrome(
+        ScrollTopChrome(
             topBar = {
                 MxTopBar(
                     kicker = "SUBSCRIPTIONS",
@@ -161,7 +161,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            Spacer(Modifier.height(chromeContentTopClearance()))
+            Spacer(Modifier.height(topChromeClearance()))
 
             val intervalLabel = when (interval) {
                 1 -> stringResource(R.string.subs_interval_hourly)
@@ -286,7 +286,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
             }
             DockScrollBottomSpacer()
         }
-        } // ProgressiveTopChrome
+        } // ScrollTopChrome
         }
         SubscriptionsToast(viewModel, Modifier.align(Alignment.BottomCenter))
     }
