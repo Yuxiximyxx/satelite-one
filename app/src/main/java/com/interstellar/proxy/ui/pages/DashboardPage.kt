@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.interstellar.proxy.BuildConfig
 import com.interstellar.proxy.R
 import com.interstellar.proxy.constant.Status
 import com.interstellar.proxy.data.Settings
@@ -135,16 +138,18 @@ fun DashboardPage(
 
     // 左右滑动切换 dock tab 的手势由 MainActivity 在 tab 根页统一挂载
     Box(modifier = Modifier.fillMaxSize()) {
-        // ── 首页（0.5.27，按 B 稿效果图全推翻重做）：雷达/笑脸 Hero 删除，
-        // 启停入口改为状态卡右侧的圆形玻璃电源钮；顶栏渐进模糊走
-        // ScrollTopChrome（0.5.32 重写：滚动驱动，静止时带子不存在，
-        // 与其他页面共用同一套）；页面恢复可滚动，
-        // 一屏预算制（雷达缩放/弹性沉顶）整套撤销。布局按规范：
-        // 内容边距 16、卡间隙 12、卡内边距 16，底部消费 Dock 留白。
+        // ── 首页（0.7.0 按规范 §4.4 魔方首页版式重排）：左上大标题 +
+        // 右上玻璃圆钮；状态大卡（胶囊标签排 + 大字节点名 + 电源钮 +
+        // 水印）→ 并排数字卡 → 分组卡（流量 / 模式 / 核心与出口 / 订阅，
+        // 组题蓝竖条）。启停入口仍为状态卡右侧圆形玻璃电源钮；顶栏渐进
+        // 模糊走 ScrollTopChrome（0.5.32 定版不动，与其他页面共用）。
+        // 布局按规范：内容边距 16、卡间隙 12、卡内边距 16，
+        // 底部消费 Dock 留白。只改版式层级，功能与数据来源不变。
         ScrollTopChrome(
             topBar = {
                 MxTopBar(
                     title = stringResource(R.string.app_name),
+                    bigTitle = true,
                     modifier = Modifier.padding(horizontal = 16.dp),
                     trailing = {
                         LiquidGlassIconButton(
@@ -163,13 +168,62 @@ fun DashboardPage(
             ) {
                 Spacer(Modifier.height(topChromeClearance()))
 
-                // ── 状态卡（规范 §9.2 悬浮液态玻璃）：左信息列 + 右电源钮。
-                // 左：状态行（圆点 + 已连接/未连接）→ 节点名 → 协议 · 延迟；
-                // 右：圆形玻璃电源钮，点击走与旧 Hero 同源的启停逻辑。
+                // 版式重排共用派生值（口径与重排前一致，只提前计算）：
+                // 路由/切换模式文案供状态卡标签与「模式」组导航行共用；
+                // 连接数供数字卡与流量摘要共用；内核序/版本供标签与
+                // 「核心与出口」组共用。
+                val routingLabel = when (routingMode) {
+                    "global" -> stringResource(R.string.dash_route_global)
+                    "direct" -> stringResource(R.string.dash_route_direct)
+                    else -> stringResource(R.string.dash_route_rule)
+                }
+                val switchModeLabel = when (storedSelected) {
+                    ConfigBuilder.AUTO_TAG -> stringResource(R.string.dash_mode_auto)
+                    ConfigBuilder.SMART_TAG -> stringResource(R.string.dash_mode_smart)
+                    else -> stringResource(R.string.dash_mode_manual)
+                }
+                val connectionCount = when (coreKind) {
+                    com.interstellar.proxy.core.CoreKind.MIHOMO -> mihomoConnectionCount
+                    else -> activeConnectionCount
+                }
+                val coreOrder = listOf(
+                    com.interstellar.proxy.core.CoreKind.SINGBOX,
+                    com.interstellar.proxy.core.CoreKind.MIHOMO,
+                    com.interstellar.proxy.core.CoreKind.XRAY,
+                )
+                val coreVersionLabel = when (coreKind) {
+                    com.interstellar.proxy.core.CoreKind.MIHOMO -> MIHOMO_VERSION
+                    com.interstellar.proxy.core.CoreKind.XRAY -> XRAY_VERSION_CARD
+                    else -> CORE_VERSION
+                }
+
+                // ── 状态大卡（规范 §4.4 / §9.2 悬浮液态玻璃）：顶部胶囊
+                // 标签排（版本 / 内核 / 路由模式，真数据）→ 左信息列
+                // （状态行圆点 + 已连接/未连接 → 大字节点名 → 协议 · 延迟）
+                // + 右电源钮（启停唯一入口），电源钮后低透明大号水印图标
+                // （先画、不可点，不遮挡点击，溢出由卡面 clip 裁掉）。
                 LiquidGlassStatusCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PowerSettingsNew,
+                        contentDescription = null,
+                        tint = colors.primary.copy(alpha = 0.07f),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .offset(x = 32.dp)
+                            .size(128.dp),
+                    )
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StatusTag("v${BuildConfig.VERSION_NAME}")
+                            StatusTag(coreKind.displayName)
+                            StatusTag(routingLabel)
+                        }
+                        Spacer(Modifier.height(12.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth(),
@@ -248,7 +302,7 @@ fun DashboardPage(
                                         picking -> colors.textTertiary
                                         else -> colors.text
                                     },
-                                    fontSize = 22.sp,
+                                    fontSize = 28.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -256,7 +310,7 @@ fun DashboardPage(
                                         .then(if (picking) Modifier.graphicsLayer { alpha = pickPulse } else Modifier)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable { onOpenTab(MainTab.Nodes) }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        .padding(vertical = 4.dp),
                                 )
 
                                 // 协议 · 延迟（点击测速）；未运行时同高占位提示行
@@ -277,7 +331,7 @@ fun DashboardPage(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
                                             .clickable { viewModel.urlTest(null) }
-                                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                                            .padding(vertical = 6.dp),
                                     )
                                 } else {
                                     // 与运行中的协议行同款内边距,两态行高一致,布局零漂移
@@ -290,7 +344,7 @@ fun DashboardPage(
                                         color = colors.textTertiary,
                                         fontSize = 13.sp,
                                         maxLines = 1,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                                        modifier = Modifier.padding(vertical = 6.dp),
                                     )
                                 }
                             }
@@ -309,7 +363,7 @@ fun DashboardPage(
                         }
 
                         // 智能模式状态行只保留告警与进行中/失败阶段；
-                        // Healthy / Switched / Keep 会重复状态、延迟和「切换模式」胶囊，不再展示。
+                        // Healthy / Switched / Keep 会重复状态、延迟和「模式」组切换行，不再展示。
                         if (showSmartLine) {
                             Spacer(Modifier.height(10.dp))
                             SmartStatusLine(
@@ -323,88 +377,66 @@ fun DashboardPage(
 
                 Spacer(Modifier.height(12.dp))
 
-                // ── 模式胶囊行：路由模式 / 切换模式是常用快捷入口，从状态卡
-                // 拿出独立成行、两颗等宽；应用分流只在设置里配置，不在此重复。
-                val routingLabel = when (routingMode) {
-                    "global" -> stringResource(R.string.dash_route_global)
-                    "direct" -> stringResource(R.string.dash_route_direct)
-                    else -> stringResource(R.string.dash_route_rule)
-                }
-                val switchModeLabel = when (storedSelected) {
-                    ConfigBuilder.AUTO_TAG -> stringResource(R.string.dash_mode_auto)
-                    ConfigBuilder.SMART_TAG -> stringResource(R.string.dash_mode_smart)
-                    else -> stringResource(R.string.dash_mode_manual)
-                }
+                // ── 并排数字卡（规范 §4.4）：左连接数（口径同原流量
+                // 摘要：mihomo 走 mihomoConnectionCount、其余走活跃连接数）、
+                // 右运行时长（TickingElapsed，未运行显示 —，原「核心」半幅
+                // 卡的时长迁此）。大数字 + 小灰标签，等宽、间隙 12。
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    StatusChip(
-                        label = stringResource(R.string.dash_label_route),
-                        value = routingLabel,
+                    NumberCard(
+                        label = stringResource(R.string.dash_stat_connections),
                         modifier = Modifier.weight(1f),
                     ) {
-                        onOpenSubPage(SettingsSubPage.Proxy)
+                        Text(
+                            connectionCount.toString(),
+                            color = colors.text,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 1,
+                        )
                     }
-                    StatusChip(
-                        label = stringResource(R.string.dash_label_switch),
-                        value = switchModeLabel,
+                    NumberCard(
+                        label = stringResource(R.string.dash_stat_runtime),
                         modifier = Modifier.weight(1f),
                     ) {
-                        onOpenTab(MainTab.Nodes)
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                // ── 内核卡（0.5.29 标签归属）：「内核」标签原飘在分段条
-                // 左侧卡外、孤置无所属表面；现收进卡内作小灰字标题
-                // （与流量/订阅卡的卡内标题同款），分段条在标题下。
-                val coreOrder = listOf(
-                    com.interstellar.proxy.core.CoreKind.SINGBOX,
-                    com.interstellar.proxy.core.CoreKind.MIHOMO,
-                    com.interstellar.proxy.core.CoreKind.XRAY,
-                )
-                MxCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = 16.dp,
-                ) {
-                    Text(
-                        stringResource(R.string.dash_core_label),
-                        color = colors.textTertiary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 1.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    MxSegmented(
-                        items = coreOrder.map { it.displayName },
-                        selected = coreOrder.indexOf(coreKind).coerceAtLeast(0),
-                        onSelect = { i ->
-                            val picked = coreOrder[i]
-                            if (!busy && status != Status.Starting) {
-                                viewModel.switchCore(picked)
+                        if (running && connectedAt > 0L) {
+                            TickingElapsed(connectedAt) { elapsed ->
+                                Text(
+                                    elapsed,
+                                    color = colors.text,
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1,
+                                )
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        controlHeight = 40.dp,
-                    )
+                        } else {
+                            Text(
+                                "—",
+                                color = colors.text,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(12.dp))
 
-                // ── 流量整幅卡（0.5.32 排版重排）：旧版 ↓/↑ 两行大字
-                // 全堆在左列、右半张卡空着。现：标题行左标签 + 右总量
-                // 摘要；读数改双列——↓ 左半、↑ 右半，每列大速率下带
-                // 该方向累计量小字，横向纵向都用满卡面。数据口径不变。
+                // ── 「流量」组：组题蓝竖条在卡外（规范 §4.1/§4.4），
+                // 卡内不再重复「流量」小标签，只留右上总量摘要。
+                DashSectionLabel(stringResource(R.string.dash_caption_traffic))
+                // 流量整幅卡：右上总量摘要；读数双列——↓ 左半、↑ 右半，
+                // 每列大速率下带该方向累计量小字。数据口径不变，
+                // 点击进连接页不变。
                 val down = Libbox.formatBytes(speed.downlinkPerSecond)
                 val up = Libbox.formatBytes(speed.uplinkPerSecond)
                 val total = Libbox.formatBytes(speed.uplinkTotal + speed.downlinkTotal)
-                val connectionCount = when (coreKind) {
-                    com.interstellar.proxy.core.CoreKind.MIHOMO -> mihomoConnectionCount
-                    else -> activeConnectionCount
-                }
                 MxCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onOpenSubPage(SettingsSubPage.Connections) },
@@ -414,13 +446,6 @@ fun DashboardPage(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            stringResource(R.string.dash_caption_traffic),
-                            color = colors.textTertiary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 1.sp,
-                        )
                         Spacer(Modifier.weight(1f))
                         Text(
                             stringResource(R.string.dash_traffic_summary, total, connectionCount),
@@ -480,65 +505,131 @@ fun DashboardPage(
 
                 Spacer(Modifier.height(12.dp))
 
-                // ── 核心 / 出口网络：并排两半幅卡
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                // ── 「模式」组：路由模式 / 切换模式是导航入口（点进分流
+                // 设置 / 节点页），按 §4.3 语义归位为设置页同款导航行
+                // （标题 + 右侧当前值 + 箭头），不再做大胶囊。独立成组、
+                // 放在「核心与出口」之前：组名与行义对齐，且模式是高频
+                // 入口，不埋进核心组。应用分流只在设置里配置，不在此重复。
+                DashSectionLabel(stringResource(R.string.settings_mode_title))
+                MxCard(
                     modifier = Modifier.fillMaxWidth(),
+                    contentPadding = 0.dp,
                 ) {
-                    InstrumentCard(
-                        caption = stringResource(R.string.dash_caption_core),
-                        modifier = Modifier.weight(1f),
-                        secondary = {
-                            val coreLabel = when (coreKind) {
-                                com.interstellar.proxy.core.CoreKind.MIHOMO -> MIHOMO_VERSION
-                                com.interstellar.proxy.core.CoreKind.XRAY -> XRAY_VERSION_CARD
-                                else -> CORE_VERSION
+                    DashNavRow(
+                        title = stringResource(R.string.dash_label_route),
+                        value = routingLabel,
+                        onClick = { onOpenSubPage(SettingsSubPage.Proxy) },
+                    )
+                    DashNavRow(
+                        title = stringResource(R.string.dash_label_switch),
+                        value = switchModeLabel,
+                        onClick = { onOpenTab(MainTab.Nodes) },
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // ── 「核心与出口」组：原「核心 / 出口网络」并排半幅卡取消，
+                // 核心版本与出口 IP 并入本组卡、不丢数据。卡内 label 小灰字
+                // + value 大字行式（§4.4）：内核行下接内核三选分段条
+                // （页内短标签切换，§4.3 保留 MxSegmented）；出口网络行
+                // 点击行为同原出口卡（无 IP 先探测 + 开 IpRiskSheet）。
+                DashSectionLabel(stringResource(R.string.dash_group_core_exit))
+                MxCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = 0.dp,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.dash_core_label),
+                            color = colors.textTertiary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            coreVersionLabel,
+                            color = colors.text,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        MxSegmented(
+                            items = coreOrder.map { it.displayName },
+                            selected = coreOrder.indexOf(coreKind).coerceAtLeast(0),
+                            onSelect = { i ->
+                                val picked = coreOrder[i]
+                                if (!busy && status != Status.Starting) {
+                                    viewModel.switchCore(picked)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            controlHeight = 40.dp,
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val knownIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
+                                    ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
+                                if (knownIp == null && probe !is ProbeState.Running) {
+                                    viewModel.probeNetwork()
+                                }
+                                showIpRisk = true
                             }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                coreLabel,
+                                stringResource(R.string.dash_caption_probe),
                                 color = colors.textTertiary,
                                 fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = FontWeight.Medium,
                             )
-                        },
-                    ) {
-                        if (running && connectedAt > 0L) {
-                            TickingElapsed(connectedAt) { elapsed ->
-                                Text(
-                                    elapsed,
+                            Spacer(Modifier.height(2.dp))
+                            when (val p = probe) {
+                                ProbeState.Running -> Text(
+                                    stringResource(R.string.dash_probing),
+                                    color = colors.textTertiary,
+                                    fontSize = 15.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                )
+
+                                is ProbeState.Done -> Text(
+                                    p.result.ip,
                                     color = colors.text,
-                                    fontSize = 20.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = FontFamily.Monospace,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+
+                                is ProbeState.Failed -> Text(
+                                    stringResource(R.string.dash_probe_failed),
+                                    color = colors.warning,
+                                    fontSize = 14.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+
+                                ProbeState.Idle -> Text(
+                                    stringResource(R.string.dash_probe_idle),
+                                    color = colors.textTertiary,
+                                    fontSize = 14.sp,
                                 )
                             }
-                        } else {
-                            Text(
-                                "—",
-                                color = colors.text,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    InstrumentCard(
-                        caption = stringResource(R.string.dash_caption_probe),
-                        onClick = {
-                            val knownIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
-                                ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
-                            if (knownIp == null && probe !is ProbeState.Running) {
-                                viewModel.probeNetwork()
-                            }
-                            showIpRisk = true
-                        },
-                        modifier = Modifier.weight(1f),
-                        secondary = {
                             val sp = probe
                             if (sp is ProbeState.Done) {
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     listOfNotNull(
                                         localizedCountryName(sp.result.country),
@@ -551,46 +642,17 @@ fun DashboardPage(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                        },
-                    ) {
-                        when (val p = probe) {
-                            ProbeState.Running -> Text(
-                                stringResource(R.string.dash_probing),
-                                color = colors.textTertiary,
-                                fontSize = 15.sp,
-                                fontFamily = FontFamily.Monospace,
-                            )
-
-                            is ProbeState.Done -> Text(
-                                p.result.ip,
-                                color = colors.text,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-
-                            is ProbeState.Failed -> Text(
-                                stringResource(R.string.dash_probe_failed),
-                                color = colors.warning,
-                                fontSize = 12.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-
-                            ProbeState.Idle -> Text(
-                                stringResource(R.string.dash_probe_idle),
-                                color = colors.textTertiary,
-                                fontSize = 13.sp,
-                            )
                         }
+                        Spacer(Modifier.width(12.dp))
+                        Text("›", color = colors.textTertiary, fontSize = 20.sp)
                     }
                 }
 
                 Spacer(Modifier.height(12.dp))
 
-                // ── 订阅整幅卡：标题行（标签 + 节点/用量摘要）→ 名称 → 进度条
+                // ── 「订阅」组：组题蓝竖条在卡外，卡内只留摘要 + 名称 + 进度条。
+                DashSectionLabel(stringResource(R.string.dash_caption_subs))
+                // 订阅整幅卡：右上节点/用量摘要 → 名称 → 进度条
                 val activeSub = subscriptions.find { it.id == activeSubscriptionId }
                 val quotaSubs = if (mixEnabled) {
                     subscriptions.filter { it.id in mixSubscriptionIds }
@@ -610,20 +672,12 @@ fun DashboardPage(
                     onClick = { onOpenTab(MainTab.Subscriptions) },
                     contentPadding = 16.dp,
                 ) {
-                    // 标题行：左标签 + 右节点/用量摘要（0.5.32 排版重排：
-                    // 摘要从卡底独占一行上提到标题行右侧，卡面横向用满；
-                    // 卡内只剩名称 + 进度条，高度贴合内容、不留死区）
+                    // 右上节点/用量摘要；卡内只剩名称 + 进度条，
+                    // 高度贴合内容、不留死区。
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            stringResource(R.string.dash_caption_subs),
-                            color = colors.textTertiary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = 1.sp,
-                        )
                         Spacer(Modifier.weight(1f))
                         Text(
                             if (totalBytes > 0) {
@@ -726,45 +780,120 @@ private fun PowerButton(
     }
 }
 
-/** 遥测半幅卡：实色 MxCard（规范 §9.3），左上小标签，两卡统一尺寸。 */
+/**
+ * 分组小标题竖条款：与设置页 PrefSectionLabel 同款（规范 §4.1，
+ * 4×14dp 主色竖条 + 14sp Medium，上下间距与设置页一致：
+ * 标题下 8dp、组间由调用方 Spacer 12dp 分隔）。
+ */
 @Composable
-private fun InstrumentCard(
-    caption: String,
-    onClick: (() -> Unit)? = null,
+private fun DashSectionLabel(text: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 0.dp, bottom = 8.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MiuixTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text,
+            color = MiuixTheme.colorScheme.onBackground,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** 状态大卡顶部小胶囊标签（版本 / 内核 / 路由模式）：实色表面小胶囊，不可点。 */
+@Composable
+private fun StatusTag(text: String) {
+    val colors = LocalInterstellarColors.current
+    Text(
+        text,
+        color = colors.textSecondary,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+/** 并排数字卡：实色 MxCard，大数字在上、小灰标签在下，两卡同高。 */
+@Composable
+private fun NumberCard(
+    label: String,
     modifier: Modifier = Modifier,
-    secondary: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
     MxCard(
-        modifier = modifier
-            .height(InstrumentCardHeight)
-            .fillMaxWidth(),
-        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
         contentPadding = 16.dp,
     ) {
-        Text(
-            caption,
-            color = colors.textTertiary,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 1.sp,
-        )
+        content()
         Spacer(Modifier.height(4.dp))
-        // 主要内容在剩余空间垂直居中, 次要内容贴底
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
-            content()
-        }
-        secondary()
+        Text(
+            label,
+            color = colors.textTertiary,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
-/** Both half-width instrument cards share one exact height so the row stays uniform. */
+/**
+ * 导航行：与设置页 PrefNavRow 同款几何（标题 16sp Medium +
+ * 右侧当前值 14sp 灰 + 箭头，行高 ≥56dp、横向内边距 16dp）。
+ */
+@Composable
+private fun DashNavRow(
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    val colors = LocalInterstellarColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            title,
+            color = colors.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            value,
+            color = colors.textTertiary,
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("›", color = colors.textTertiary, fontSize = 20.sp)
+    }
+}
+
 /** Smart-mode status line, shown inside the status card while smart is on. */
 @Composable
 private fun SmartStatusLine(
@@ -809,43 +938,6 @@ private fun SmartStatusLine(
         )
     }
 }
-
-@Composable
-private fun StatusChip(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val colors = LocalInterstellarColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            // 表面色统一（0.5.29）：旧色板 bgDeep 偏藏青，与卡面
-            // 表面系脱节；改主题 surfaceContainer 同一令牌。
-            .background(MiuixTheme.colorScheme.surfaceContainer)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Text(
-            label,
-            color = colors.textTertiary,
-            fontSize = 11.sp,
-            letterSpacing = 0.5.sp,
-        )
-        Text(":", color = colors.textTertiary, fontSize = 11.sp)
-        Text(
-            value,
-            color = colors.textSecondary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-private val InstrumentCardHeight = 104.dp
 
 /** 每秒走字的运行时长：ticker 状态收在叶子组件里,不触发整页重组。 */
 @Composable

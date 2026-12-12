@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,12 +23,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 规范 §6.6：不衬实色顶栏带、不做整条玻璃；内容滚过时靠宿主
  * [ScrollTopChrome] 做滚动驱动的渐进模糊 + 表面色 tint（0.5.32
  * 定版不动）。[titleNote] 为标题下的一行小字注（如当前订阅名）。
+ * [bigTitle] 为首页形态（规范 §4.4，魔方首页）：左对齐 28sp Bold
+ * 大标题 + 右上玻璃圆钮；默认 false 时居中 title3 不变，其他页面零影响。
  */
 @Composable
 fun MxTopBar(
     title: String,
     modifier: Modifier = Modifier,
     titleNote: String? = null,
+    bigTitle: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MiuixTheme.colorScheme
@@ -37,17 +41,28 @@ fun MxTopBar(
             .height(56.dp),
     ) {
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = if (bigTitle) Alignment.Start else Alignment.CenterHorizontally,
+            modifier = Modifier.align(if (bigTitle) Alignment.CenterStart else Alignment.Center),
         ) {
-            Text(
-                title,
-                style = MiuixTheme.textStyles.title3,
-                color = scheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (bigTitle) {
+                Text(
+                    title,
+                    color = scheme.onSurface,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(
+                    title,
+                    style = MiuixTheme.textStyles.title3,
+                    color = scheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (!titleNote.isNullOrBlank()) {
                 Text(
                     titleNote,
@@ -55,7 +70,7 @@ fun MxTopBar(
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
+                    textAlign = if (bigTitle) TextAlign.Start else TextAlign.Center,
                 )
             }
         }

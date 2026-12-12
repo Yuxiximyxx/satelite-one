@@ -4,8 +4,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.luminance
 import com.interstellar.proxy.ui.components.glass.GlassDegrade
 import com.interstellar.proxy.ui.components.glass.BackToTopButton
+import com.interstellar.proxy.ui.components.glass.FloatingFilterChips
 import com.interstellar.proxy.ui.components.glass.GlassToast
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -30,17 +30,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -51,16 +49,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -71,25 +67,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.R
+import com.interstellar.proxy.constant.Status
 import com.interstellar.proxy.core.CoreGroup
+import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.SubscriptionRepository
 import com.interstellar.proxy.data.config.ConfigBuilder
 import com.interstellar.proxy.data.model.ProxyNode
 import com.interstellar.proxy.ui.AppViewModel
+import com.interstellar.proxy.ui.ProbeState
 import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
 import com.interstellar.proxy.ui.components.glass.LiquidGlassSurface
@@ -97,6 +95,7 @@ import com.interstellar.proxy.ui.components.miuix.MxBottomSheet
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCardRadius
+import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxInnerRadius
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
@@ -319,6 +318,55 @@ private fun SpinnerArc(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * 当前出口叶子 tag：主选择器选中项穿透分组（live 选中优先，urltest
+ * 未出结果时退最快成员，与首页 nodeRowValue/resolveNow 同口径）。
+ * 智能模式以引擎当前 tag 为准。解析不到返回 null。
+ */
+private fun resolveExitTag(
+    groups: List<CoreGroup>,
+    liveSelectedByTag: Map<String, String>,
+    delays: Map<String, Int>,
+    mainGroup: CoreGroup?,
+    storedSelected: String?,
+    smartCurrentTag: String?,
+): String? {
+    var tag = when {
+        storedSelected == ConfigBuilder.SMART_TAG ->
+            smartCurrentTag?.takeIf { it.isNotBlank() }
+                ?: mainGroup?.let { liveSelectedByTag[it.tag] }
+        else ->
+            mainGroup?.let { liveSelectedByTag[it.tag] }
+                ?: storedSelected?.takeIf { it.isNotBlank() }
+                ?: mainGroup?.selected
+    }?.takeIf { it.isNotBlank() } ?: return null
+    repeat(6) {
+        val group = groups.find { it.tag == tag } ?: return tag
+        val next = (liveSelectedByTag[tag] ?: group.selected)
+            ?.takeIf { it.isNotBlank() && it != tag }
+        if (next != null) {
+            tag = next
+        } else {
+            // urltest 首测未完 Now 为空：退当前最快成员（无延迟退首个）
+            val items = group.items
+            if (items.isEmpty()) return tag
+            val fastest = items.minByOrNull { item ->
+                (delays[item.tag]?.takeIf { it > 0 } ?: item.urlTestDelay)
+                    .takeIf { it > 0 } ?: Int.MAX_VALUE
+            }
+            val candidate = when {
+                fastest != null &&
+                    (delays[fastest.tag]?.takeIf { it > 0 } ?: fastest.urlTestDelay) > 0 ->
+                    fastest.tag
+                else -> items.first().tag
+            }
+            if (candidate == tag) return tag
+            tag = candidate
+        }
+    }
+    return tag
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NodesPage(viewModel: AppViewModel) {
@@ -335,7 +383,8 @@ fun NodesPage(viewModel: AppViewModel) {
     val delays by viewModel.delays.collectAsState()
     val testing by viewModel.testing.collectAsState()
     val testProgress by viewModel.testProgress.collectAsState()
-    val message by viewModel.message.collectAsState()
+    val status by viewModel.status.collectAsState()
+    val probe by viewModel.probe.collectAsState()
     val subscriptions by viewModel.subscriptions.collectAsState()
     val activeId by viewModel.activeSubscriptionId.collectAsState()
     val mixEnabled by viewModel.mixEnabled.collectAsState()
@@ -346,6 +395,7 @@ fun NodesPage(viewModel: AppViewModel) {
     var sortMode by rememberSaveable { mutableStateOf(0) } // 0 延迟 1 名称
     var nodeQuery by rememberSaveable { mutableStateOf("") }
     var onlyBadNodes by rememberSaveable { mutableStateOf(false) }
+    var showTools by remember { mutableStateOf(false) }
     var detailItem by remember { mutableStateOf<NodeEntry?>(null) }
     var detailPage by remember { mutableStateOf<TabPage?>(null) }
     // group tabs: live groups from the core (mihomo raw configs carry their
@@ -468,6 +518,39 @@ fun NodesPage(viewModel: AppViewModel) {
         }
     }
 
+    // ── 当前出口（迷你条数据）：叶子 tag → 条目/所在页/IP/延迟 ──
+    val exitTag = remember(
+        groups, liveSelectedByTag, delays, mainGroup, storedSelected, smartState,
+    ) {
+        resolveExitTag(
+            groups, liveSelectedByTag, delays, mainGroup,
+            storedSelected, smartState.currentTag,
+        )
+    }
+    val exitEntryPage = remember(exitTag, computedByTag, pages, nodeByTag, sourceByTag, delays) {
+        val tag = exitTag ?: return@remember null
+        for (page in pages) {
+            val computed = computedByTag[page.tag] ?: continue
+            val entry = (computed.nodeItems + computed.groupItems)
+                .firstOrNull { it.tag == tag }
+            if (entry != null) return@remember entry to page
+        }
+        // 不在任一页条目里但在节点池中：现场拼条目，详情照常可开
+        val node = nodeByTag[tag] ?: return@remember null
+        val page = pages.firstOrNull { it.isMain(mainGroup) } ?: pages.firstOrNull()
+            ?: return@remember null
+        NodeEntry(
+            tag = tag,
+            type = node.type.wire,
+            delay = delays[tag] ?: 0,
+            source = sourceByTag[tag],
+            node = node,
+        ) to page
+    }
+    val exitDelay = exitTag?.let { delays[it] ?: exitEntryPage?.first?.delay } ?: 0
+    val exitIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
+        ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
+
     ScrollTopChrome(
         topBar = {
             MxTopBar(
@@ -478,7 +561,7 @@ fun NodesPage(viewModel: AppViewModel) {
         },
     ) { contentMod ->
     Column(
-        modifier = contentMod.padding(horizontal = 16.dp),
+        modifier = contentMod,
     ) {
         Spacer(Modifier.height(topChromeClearance()))
 
@@ -487,15 +570,17 @@ fun NodesPage(viewModel: AppViewModel) {
         val initialComputed = computedByTag[pages[initialPageIndex].tag]
 
         if (initialComputed == null || initialComputed.nodeItems.isEmpty()) {
-            EmptyHint(
-                text = if (mixEnabled) {
-                    stringResource(R.string.nodes_empty_mix)
-                } else if (storedNodes.isEmpty()) {
-                    stringResource(R.string.nodes_empty_no_subscription)
-                } else {
-                    stringResource(R.string.nodes_empty_no_nodes)
-                },
-            )
+            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                EmptyHint(
+                    text = if (mixEnabled) {
+                        stringResource(R.string.nodes_empty_mix)
+                    } else if (storedNodes.isEmpty()) {
+                        stringResource(R.string.nodes_empty_no_subscription)
+                    } else {
+                        stringResource(R.string.nodes_empty_no_nodes)
+                    },
+                )
+            }
             return@Column
         }
 
@@ -508,7 +593,6 @@ fun NodesPage(viewModel: AppViewModel) {
             val pagerState = rememberPagerState(initialPage = initialPageIndex) { pages.size }
             val listStates = remember { pages.associate { it.tag to LazyListState() } }
             val gridStates = remember { pages.associate { it.tag to LazyGridState() } }
-            val capsuleState = rememberLazyListState()
             val currentPage = pages.getOrNull(pagerState.currentPage) ?: pages.first()
             val currentComputed = computedByTag[currentPage.tag] ?: initialComputed
 
@@ -537,12 +621,6 @@ fun NodesPage(viewModel: AppViewModel) {
                             viewModel.selectNode(main.tag, g.tag)
                         }
                     }
-                }
-            }
-            // 胶囊行跟随当前页,选中胶囊自动滚到可见
-            LaunchedEffect(pagerState.currentPage) {
-                if (pages.size > 1) {
-                    capsuleState.animateScrollToItem(pagerState.currentPage)
                 }
             }
 
@@ -595,253 +673,42 @@ fun NodesPage(viewModel: AppViewModel) {
                 }
             }
 
-            // ── 吸顶搜索行:搜索框 + 测速/视图两个玻璃圆钮,滚动时常驻 ──
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-            ) {
-                // 填充圆角搜索条:与分组卡 / 下方芯片同系,避免 MxTextField 厚描边
-                // 悬浮搜索胶囊口径（§6.1 第 12 项）：全圆角磨砂玻璃 + 细描边
-                val searchShape = RoundedCornerShape(50)
-                BasicTextField(
-                    value = nodeQuery,
-                    onValueChange = { nodeQuery = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(searchShape)
-                        .background(
-                            if (MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f) {
-                                androidx.compose.ui.graphics.Color(0xFF2A2A2C).copy(alpha = 0.78f)
-                            } else {
-                                androidx.compose.ui.graphics.Color(0xFFF2F2F7).copy(alpha = 0.82f)
-                            },
-                        )
-                        .border(
-                            1.dp,
-                            com.interstellar.proxy.ui.components.glass.glassOutlineColor(),
-                            searchShape,
-                        )
-                        .padding(horizontal = 14.dp),
-                    decorationBox = { inner ->
-                        Box(
-                            contentAlignment = Alignment.CenterStart,
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            if (nodeQuery.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.nodes_search_hint),
-                                    color = colors.textTertiary,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            inner()
-                        }
-                    },
-                )
-                Spacer(Modifier.width(8.dp))
-                val testActive = testing || testProgress != null
-                if (testActive) {
-                    LiquidGlassSurface(
-                        modifier = Modifier.size(40.dp),
-                        shape = CircleShape,
-                    ) {
-                        SpinnerArc(
-                            color = colors.primary,
-                            modifier = Modifier.align(Alignment.Center),
-                        )
-                    }
-                } else {
-                    LiquidGlassIconButton(
-                        icon = Icons.Filled.Speed,
-                        contentDescription = stringResource(R.string.nodes_url_test),
-                        onClick = {
-                            if (!testRunning) {
-                                preRunDelays = delays
-                                pendingTags = currentComputed.nodeItems.map { it.tag }.toSet()
-                            }
-                            // group page → its own group; main page → whole pool
-                            viewModel.urlTest(
-                                if (currentPage.isMain(mainGroup)) null else currentPage.group?.tag,
-                                currentComputed.testScopeTags,
-                            )
-                        },
-                        size = 40.dp,
-                        iconSize = 20.dp,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                LiquidGlassIconButton(
-                    icon = if (gridView) Icons.Filled.ViewAgenda else Icons.Filled.GridView,
-                    contentDescription = if (gridView) {
-                        stringResource(R.string.nodes_view_list)
-                    } else {
-                        stringResource(R.string.nodes_view_grid)
-                    },
-                    onClick = { viewModel.setNodesGridView(!gridView) },
-                    size = 40.dp,
-                    iconSize = 20.dp,
-                )
+            // ── 底部悬浮层叠（§6.10 头部不吸顶，常驻走底部）──
+            // LocalDockBottomInset = 导航 inset + 112（栏高68+距底16
+            // +呼吸28），底栏顶边在 inset-28 处；最低浮层视觉底边
+            // 停在 inset-16 = 栏顶上方 12dp（与旧回顶钮同口径）。
+            // 自下而上：底栏 →12→ 出口迷你条(44) →12→ 分组胶囊行
+            // (视觉36，组件含上下各6内边距共48) →12→ 回顶钮。
+            // 未连接无迷你条 / 单分组无胶囊行时层叠收拢；
+            // 详情 sheet / 工具弹窗在场只隐藏迷你条与胶囊行，
+            // 位置与列表让位不变，避免关弹窗时列表跳动。
+            val dockInset = LocalDockBottomInset.current
+            val showMiniBar = status == Status.Started
+            val showChips = pages.size > 1
+            val floatBase = (dockInset - 16.dp).coerceAtLeast(0.dp)
+            val miniBarBottom = floatBase
+            val chipsBottom = floatBase +
+                if (showMiniBar) (44 + 12 - 6).dp else (-6).dp
+            val backTopBottom = floatBase + when {
+                showChips -> ((if (showMiniBar) 44 + 12 else 0) + 36 + 12).dp
+                showMiniBar -> (44 + 12).dp
+                else -> 0.dp
             }
+            // 列表底部让位 = 最高常驻浮层视觉顶 + 12 呼吸
+            val listBottomPadding = dockInset + when {
+                showMiniBar && showChips -> 88.dp
+                showChips -> 32.dp
+                showMiniBar -> 40.dp
+                else -> 0.dp
+            }
+            val floatingHidden = detailItem != null || showTools
 
-            // ── 可折叠头部:分组胶囊行 + 工具行(仅坏节点/排序/Ping)。
-            // 当前页列表滚下去时整体折走,只留上面的吸顶搜索行;
-            // 回到顶/切到未滚的页时展开。高度动画驱动,内容按
-            // 自然高度实测,避免写死高度与胶囊换行数耦合。
-            val headerCollapsed by remember(pagerState, listStates, gridStates, gridView) {
-                derivedStateOf {
-                    val page = pages.getOrNull(pagerState.currentPage)
-                        ?: return@derivedStateOf false
-                    if (gridView) {
-                        val st = gridStates[page.tag] ?: return@derivedStateOf false
-                        st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 48
-                    } else {
-                        val st = listStates[page.tag] ?: return@derivedStateOf false
-                        st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > 48
-                    }
-                }
-            }
-            val density = LocalDensity.current
-            var headerFullPx by remember {
-                mutableIntStateOf(with(density) { 110.dp.roundToPx() })
-            }
-            val headerHeight by animateDpAsState(
-                targetValue = if (headerCollapsed) {
-                    0.dp
-                } else {
-                    with(density) { headerFullPx.toDp() }
-                },
-                animationSpec = tween(durationMillis = 240),
-                label = "nodesHeaderHeight",
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(headerHeight)
-                    .clipToBounds(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .wrapContentHeight(Alignment.Top, unbounded = true)
-                        .onSizeChanged { if (it.height > 0) headerFullPx = it.height },
-                ) {
-                    if (pages.size > 1) {
-                        GroupCapsuleRow(
-                            pages = pages,
-                            autoByTag = autoByTag,
-                            selectedIndex = pagerState.currentPage,
-                            state = capsuleState,
-                            onSelect = { idx ->
-                                scope.launch { pagerState.animateScrollToPage(idx) }
-                            },
-                            modifier = Modifier.padding(bottom = 8.dp),
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        val badSelected = onlyBadNodes
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(MxInnerRadius))
-                                .background(
-                                    if (badSelected) {
-                                        colors.primaryMuted
-                                    } else {
-                                        MiuixTheme.colorScheme.surfaceContainer
-                                    },
-                                )
-                                .clickable { onlyBadNodes = !onlyBadNodes }
-                                .padding(horizontal = 12.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.nodes_filter_bad_only),
-                                color = if (badSelected) colors.primary else colors.textSecondary,
-                                fontSize = 14.sp,
-                                fontWeight = if (badSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                maxLines = 1,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        MxSegmented(
-                            items = listOf(
-                                stringResource(R.string.nodes_sort_delay),
-                                stringResource(R.string.nodes_sort_name),
-                            ),
-                            selected = sortMode,
-                            onSelect = { sortMode = it },
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        // 直连 TCP Ping:不依赖内核,即时并发,结果流式回填
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(MxInnerRadius))
-                                .background(
-                                    if (pingRunning) {
-                                        colors.primaryMuted
-                                    } else {
-                                        MiuixTheme.colorScheme.surfaceContainer
-                                    },
-                                )
-                                .clickable {
-                                    if (!testRunning) {
-                                        preRunDelays = delays
-                                        pendingTags = currentComputed.nodeItems.map { it.tag }.toSet()
-                                    }
-                                    viewModel.tcpPingPool(currentComputed.testScopeTags)
-                                }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                        ) {
-                            if (pingRunning) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    SpinnerArc(color = colors.accent)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        stringResource(R.string.nodes_ping_running),
-                                        color = colors.accent,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    "Ping",
-                                    color = colors.accent,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-            }
-
-            // 状态不设横幅:插入/移除文字行会把列表挤跑。当前自动/智能/组
-            // 选择一律用高亮表达 —— 选中胶囊、当前节点卡片、组引用卡片。
-            message?.let {
-                Text(
-                    it,
-                    color = colors.warning,
-                    fontSize = 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
+            // 状态不设横幅:当前自动/智能/组选择一律用高亮表达 ——
+            // 选中胶囊、当前节点卡片、组引用卡片、出口迷你条。
 
             // ── 分组分页:左右横滑切组,竖滚是当前组列表 ──
+            // 搜索行是每页列表首个 item，随内容滚动（不吸顶）；
+            // 节点段包大圆角表面容器（切片拼接，见 NodeContainerSlice）。
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -854,21 +721,10 @@ fun NodesPage(viewModel: AppViewModel) {
             ) { pageIdx ->
                 val page = pages[pageIdx]
                 val computed = computedByTag[page.tag]
-                if (computed == null || computed.nodeItems.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = 60.dp),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        Text(
-                            stringResource(R.string.nodes_empty_no_nodes),
-                            color = colors.textTertiary,
-                            fontSize = 13.sp,
-                        )
-                    }
-                } else {
-                    val displayed = remember(computed, nodeQuery, onlyBadNodes, delays, sortMode) {
+                val displayed = remember(computed, nodeQuery, onlyBadNodes, delays, sortMode) {
+                    if (computed == null) {
+                        emptyList()
+                    } else {
                         val sorted = filterSortNodes(
                             computed.nodeItems, nodeQuery, onlyBadNodes, delays, sortMode,
                         )
@@ -879,34 +735,172 @@ fun NodesPage(viewModel: AppViewModel) {
                             sorted
                         }
                     }
-                    when {
-                        displayed.isEmpty() -> Text(
-                            stringResource(R.string.nodes_search_empty),
-                            color = colors.textTertiary,
-                            fontSize = 13.sp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
-                        )
-
-                        gridView -> BoxWithConstraints(
+                }
+                val selectedTag = computed?.selectedTag.orEmpty()
+                val emptyText = if (computed == null || computed.nodeItems.isEmpty()) {
+                    stringResource(R.string.nodes_empty_no_nodes)
+                } else {
+                    stringResource(R.string.nodes_search_empty)
+                }
+                // 搜索行动作按本页作用域（可见页即当前页，与旧吸顶行一致）
+                val searchRow: @Composable (Dp) -> Unit = { horizontalPadding ->
+                    NodeSearchRow(
+                        horizontalPadding = horizontalPadding,
+                        query = nodeQuery,
+                        onQueryChange = { nodeQuery = it },
+                        testActive = testing || testProgress != null,
+                        gridView = gridView,
+                        toolsActive = onlyBadNodes || sortMode != 0,
+                        onTest = {
+                            if (!testRunning) {
+                                preRunDelays = delays
+                                pendingTags = (computed?.nodeItems ?: emptyList())
+                                    .map { it.tag }.toSet()
+                            }
+                            // group page → its own group; main page → whole pool
+                            viewModel.urlTest(
+                                if (page.isMain(mainGroup)) null else page.group?.tag,
+                                computed?.testScopeTags,
+                            )
+                        },
+                        onOpenTools = { showTools = true },
+                        onToggleView = { viewModel.setNodesGridView(!gridView) },
+                    )
+                }
+                if (gridView) {
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        // adaptive by width, capped at 3 columns per row
+                        // （按旧内容宽 = 屏宽-32 计算，列数口径不变）
+                        val columns = (((maxWidth - 32.dp) / 148.dp).toInt() + 1)
+                            .coerceIn(1, 3)
+                        LazyVerticalGrid(
+                            state = gridStates.getValue(page.tag),
+                            columns = GridCells.Fixed(columns),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(0.dp),
+                            // 左右 22 = 容器边距16 + 切片外扩6（见 NodeGridContainerSlice）
+                            contentPadding = PaddingValues(
+                                start = 22.dp,
+                                end = 22.dp,
+                                bottom = listBottomPadding,
+                            ),
                             modifier = Modifier.fillMaxSize(),
                         ) {
-                            // adaptive by width, capped at 3 columns per row
-                            val columns = ((maxWidth / 148.dp).toInt() + 1).coerceIn(1, 3)
-                            LazyVerticalGrid(
-                                state = gridStates.getValue(page.tag),
-                                columns = GridCells.Fixed(columns),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
-                                modifier = Modifier.fillMaxSize(),
+                            item(
+                                span = { GridItemSpan(maxLineSpan) },
+                                key = "\u0000nodes-search",
                             ) {
-                                items(displayed, key = { it.tag }) { item ->
+                                Box(Modifier.expandHorizontal(6.dp, 6.dp)) {
+                                    searchRow(0.dp)
+                                }
+                            }
+                            if (displayed.isEmpty()) {
+                                item(
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    key = "\u0000nodes-empty",
+                                ) {
+                                    Box(Modifier.expandHorizontal(6.dp, 6.dp)) {
+                                        NodeContainerSlice(
+                                            first = true,
+                                            last = true,
+                                            horizontalMargin = 0.dp,
+                                        ) {
+                                            Text(
+                                                emptyText,
+                                                color = colors.textTertiary,
+                                                fontSize = 13.sp,
+                                                modifier = Modifier.padding(vertical = 12.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                val lastRowStart =
+                                    ((displayed.size - 1) / columns) * columns
+                                itemsIndexed(
+                                    displayed,
+                                    key = { _, item -> item.tag },
+                                ) { index, item ->
+                                    NodeGridContainerSlice(
+                                        firstRow = index < columns,
+                                        lastRow = index >= lastRowStart,
+                                        column = index % columns,
+                                        columns = columns,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.alpha(
+                                                if (item.tag == ConfigBuilder.SMART_TAG &&
+                                                    selectedTag != ConfigBuilder.SMART_TAG
+                                                ) {
+                                                    0.6f
+                                                } else {
+                                                    1f
+                                                },
+                                            ),
+                                        ) {
+                                            NodeGridCell(
+                                                item = item,
+                                                delay = delays[item.tag] ?: item.delay,
+                                                selected = item.tag == selectedTag,
+                                                pending = item.tag in pendingTags,
+                                                onClick = { onNodeTap(item, page) },
+                                                onLongPress = { onNodeLongPress(item, page) },
+                                            )
+                                        }
+                                    }
+                                }
+                                // 末行不满时补空切片，容器底边整行收口
+                                val fillers =
+                                    (columns - displayed.size % columns) % columns
+                                items(fillers, key = { "\u0000nodes-filler-$it" }) { f ->
+                                    NodeGridContainerSlice(
+                                        firstRow = lastRowStart == 0,
+                                        lastRow = true,
+                                        column = (displayed.size + f) % columns,
+                                        columns = columns,
+                                    ) {
+                                        Spacer(Modifier.height(88.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        state = listStates.getValue(page.tag),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                        contentPadding = PaddingValues(bottom = listBottomPadding),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        item(key = "\u0000nodes-search") {
+                            searchRow(16.dp)
+                        }
+                        if (displayed.isEmpty()) {
+                            item(key = "\u0000nodes-empty") {
+                                NodeContainerSlice(first = true, last = true) {
+                                    Text(
+                                        emptyText,
+                                        color = colors.textTertiary,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(vertical = 12.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            itemsIndexed(
+                                displayed,
+                                key = { _, item -> item.tag },
+                            ) { index, item ->
+                                NodeContainerSlice(
+                                    first = index == 0,
+                                    last = index == displayed.lastIndex,
+                                ) {
                                     Box(
                                         modifier = Modifier.alpha(
                                             if (item.tag == ConfigBuilder.SMART_TAG &&
-                                                computed.selectedTag != ConfigBuilder.SMART_TAG
+                                                selectedTag != ConfigBuilder.SMART_TAG
                                             ) {
                                                 0.6f
                                             } else {
@@ -914,10 +908,10 @@ fun NodesPage(viewModel: AppViewModel) {
                                             },
                                         ),
                                     ) {
-                                        NodeGridCell(
+                                        NodeRow(
                                             item = item,
                                             delay = delays[item.tag] ?: item.delay,
-                                            selected = item.tag == computed.selectedTag,
+                                            selected = item.tag == selectedTag,
                                             pending = item.tag in pendingTags,
                                             onClick = { onNodeTap(item, page) },
                                             onLongPress = { onNodeLongPress(item, page) },
@@ -926,46 +920,58 @@ fun NodesPage(viewModel: AppViewModel) {
                                 }
                             }
                         }
-
-                        else -> LazyColumn(
-                            state = listStates.getValue(page.tag),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding = PaddingValues(bottom = LocalDockBottomInset.current),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            items(displayed, key = { it.tag }) { item ->
-                                Box(
-                                    modifier = Modifier.alpha(
-                                        if (item.tag == ConfigBuilder.SMART_TAG &&
-                                            computed.selectedTag != ConfigBuilder.SMART_TAG
-                                        ) {
-                                            0.6f
-                                        } else {
-                                            1f
-                                        },
-                                    ),
-                                ) {
-                                    NodeRow(
-                                        item = item,
-                                        delay = delays[item.tag] ?: item.delay,
-                                        selected = item.tag == computed.selectedTag,
-                                        pending = item.tag in pendingTags,
-                                        onClick = { onNodeTap(item, page) },
-                                        onLongPress = { onNodeLongPress(item, page) },
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
 
+            // ── 当前出口迷你条（§6.1 第 7 项）：底栏上方 12dp ──
+            if (showMiniBar && !floatingHidden) {
+                ExitMiniBar(
+                    name = exitEntryPage?.first?.let { entry ->
+                        if (isGroupItem(entry)) localizedGroupName(entry.label) else entry.label
+                    } ?: exitTag?.let { localizedGroupName(it) }
+                        ?: stringResource(R.string.nodes_exit_unknown),
+                    ip = exitIp,
+                    delay = exitDelay,
+                    tested = (exitEntryPage?.first?.testedAt ?: 0) > 0,
+                    onClick = exitEntryPage?.let { (entry, entryPage) ->
+                        {
+                            detailItem = entry
+                            detailPage = entryPage
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = miniBarBottom),
+                )
+            }
+
+            // ── 分组胶囊行（§6.10）：迷你条上方 12dp 悬浮常驻，
+            // 选中跟随当前页、点选滑页、自动横滚由组件内部处理 ──
+            if (showChips && !floatingHidden) {
+                FloatingFilterChips(
+                    labels = pages.map { page ->
+                        localizedGroupName(page.tag) +
+                            if (autoByTag[page.tag] == true) " ⚡" else ""
+                    },
+                    selectedIndex = pagerState.currentPage,
+                    onSelect = { idx ->
+                        scope.launch { pagerState.animateScrollToPage(idx) }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = chipsBottom),
+                )
+            }
+
             // 回到顶部（§6.1 第 10 项）：当前组列表滚深后右下浮现，
-            // 停在悬浮底栏上方（底栏留白 - 16dp ≈ 栏顶 + 12dp）。
+            // 停在胶囊行上方 12dp（无胶囊/迷你条时逐层收拢）。
+            // 首项是搜索行，阈值 +1 保持原节点数口径。
             val backTopVisible = if (gridView) {
-                (gridStates[currentPage.tag]?.firstVisibleItemIndex ?: 0) > 24
+                (gridStates[currentPage.tag]?.firstVisibleItemIndex ?: 0) > 25
             } else {
-                (listStates[currentPage.tag]?.firstVisibleItemIndex ?: 0) > 12
+                (listStates[currentPage.tag]?.firstVisibleItemIndex ?: 0) > 13
             }
             BackToTopButton(
                 visible = backTopVisible,
@@ -984,9 +990,121 @@ fun NodesPage(viewModel: AppViewModel) {
                 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(bottom = LocalDockBottomInset.current - 16.dp),
+                    .padding(end = 16.dp)
+                    .padding(bottom = backTopBottom),
             )
             } // pager Box
+
+            // ── 工具收纳弹窗：仅超时/未测 + 排序 + Ping ──
+            // （原可折叠头部工具行整行收进搜索行 Tune 钮，§6.10）
+            MxDialog(
+                show = showTools,
+                onDismissRequest = { showTools = false },
+                title = stringResource(R.string.nodes_tools_title),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    val badSelected = onlyBadNodes
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(MxInnerRadius))
+                            .background(
+                                if (badSelected) {
+                                    colors.primaryMuted
+                                } else {
+                                    MiuixTheme.colorScheme.surfaceContainer
+                                },
+                            )
+                            .clickable { onlyBadNodes = !onlyBadNodes }
+                            .padding(horizontal = 14.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.nodes_filter_bad_only),
+                            color = if (badSelected) colors.primary else colors.textSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = if (badSelected) {
+                                FontWeight.SemiBold
+                            } else {
+                                FontWeight.Normal
+                            },
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        if (badSelected) {
+                            Text(
+                                "✓",
+                                color = colors.primary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        stringResource(R.string.nodes_sort_label),
+                        color = colors.textTertiary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                    MxSegmented(
+                        items = listOf(
+                            stringResource(R.string.nodes_sort_delay),
+                            stringResource(R.string.nodes_sort_name),
+                        ),
+                        selected = sortMode,
+                        onSelect = { sortMode = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    // 直连 TCP Ping:不依赖内核,即时并发,结果流式回填；
+                    // 点后关弹窗回列表看卡片转圈，作用域为当前页
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(MxInnerRadius))
+                            .background(
+                                if (pingRunning) {
+                                    colors.primaryMuted
+                                } else {
+                                    MiuixTheme.colorScheme.surfaceContainer
+                                },
+                            )
+                            .clickable {
+                                if (!testRunning) {
+                                    preRunDelays = delays
+                                    pendingTags = currentComputed.nodeItems
+                                        .map { it.tag }.toSet()
+                                }
+                                viewModel.tcpPingPool(currentComputed.testScopeTags)
+                                showTools = false
+                            },
+                    ) {
+                        if (pingRunning) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SpinnerArc(color = colors.accent)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    stringResource(R.string.nodes_ping_running),
+                                    color = colors.accent,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        } else {
+                            Text(
+                                "Ping",
+                                color = colors.accent,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
 
             detailItem?.let { item ->
                 NodeDetailSheet(
@@ -1001,6 +1119,295 @@ fun NodesPage(viewModel: AppViewModel) {
         }
     }
     } // ScrollTopChrome
+}
+
+/**
+ * 搜索行（每页列表首个 item，随内容滚动不吸顶，§6.10）：
+ * 悬浮搜索胶囊 + 测速 / 筛选(Tune) / 视图三个玻璃圆钮。
+ * 筛选钮右上角主色点 = 工具弹窗里有非默认项生效中。
+ */
+@Composable
+private fun NodeSearchRow(
+    horizontalPadding: Dp,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    testActive: Boolean,
+    gridView: Boolean,
+    toolsActive: Boolean,
+    onTest: () -> Unit,
+    onOpenTools: () -> Unit,
+    onToggleView: () -> Unit,
+) {
+    val colors = LocalInterstellarColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding)
+            .padding(bottom = 12.dp),
+    ) {
+        // 填充圆角搜索条:与分组卡 / 下方芯片同系,避免 MxTextField 厚描边
+        // 悬浮搜索胶囊口径（§6.1 第 12 项）：全圆角磨砂玻璃 + 细描边
+        val searchShape = RoundedCornerShape(50)
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
+            modifier = Modifier
+                .weight(1f)
+                .height(40.dp)
+                .clip(searchShape)
+                .background(
+                    if (MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f) {
+                        Color(0xFF2A2A2C).copy(alpha = 0.78f)
+                    } else {
+                        Color(0xFFF2F2F7).copy(alpha = 0.82f)
+                    },
+                )
+                .border(
+                    1.dp,
+                    com.interstellar.proxy.ui.components.glass.glassOutlineColor(),
+                    searchShape,
+                )
+                .padding(horizontal = 14.dp),
+            decorationBox = { inner ->
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    if (query.isEmpty()) {
+                        Text(
+                            stringResource(R.string.nodes_search_hint),
+                            color = colors.textTertiary,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                }
+            },
+        )
+        Spacer(Modifier.width(8.dp))
+        if (testActive) {
+            LiquidGlassSurface(
+                modifier = Modifier.size(40.dp),
+                shape = CircleShape,
+            ) {
+                SpinnerArc(
+                    color = colors.primary,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            }
+        } else {
+            LiquidGlassIconButton(
+                icon = Icons.Filled.Speed,
+                contentDescription = stringResource(R.string.nodes_url_test),
+                onClick = onTest,
+                size = 40.dp,
+                iconSize = 20.dp,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Box {
+            LiquidGlassIconButton(
+                icon = Icons.Filled.Tune,
+                contentDescription = stringResource(R.string.nodes_tools_title),
+                onClick = onOpenTools,
+                size = 40.dp,
+                iconSize = 20.dp,
+            )
+            if (toolsActive) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(colors.primary),
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        LiquidGlassIconButton(
+            icon = if (gridView) Icons.Filled.ViewAgenda else Icons.Filled.GridView,
+            contentDescription = if (gridView) {
+                stringResource(R.string.nodes_view_list)
+            } else {
+                stringResource(R.string.nodes_view_grid)
+            },
+            onClick = onToggleView,
+            size = 40.dp,
+            iconSize = 20.dp,
+        )
+    }
+}
+
+/**
+ * 当前出口悬浮迷你条（§6.1 第 7 项）：全圆角玻璃、高 44dp，
+ * 状态点 + 出口节点名 + 出口 IP + 延迟；点开当前节点详情
+ * （条目解析不到时 onClick 为 null，不响应也不形变）。
+ */
+@Composable
+private fun ExitMiniBar(
+    name: String,
+    ip: String?,
+    delay: Int,
+    tested: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalInterstellarColors.current
+    LiquidGlassSurface(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp),
+        shape = RoundedCornerShape(50),
+        onClick = onClick,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(colors.success),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                name,
+                color = colors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (ip != null) {
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    ip,
+                    color = colors.textTertiary,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            DelayBadge(delay, tested = tested)
+        }
+    }
+}
+
+/**
+ * 布局占位不变、绘制向左右各外扩：网格边缘列容器切片与
+ * 全宽行借此把背景/内容铺出 contentPadding 之外。
+ */
+private fun Modifier.expandHorizontal(start: Dp, end: Dp): Modifier =
+    layout { measurable, constraints ->
+        val startPx = start.roundToPx()
+        val endPx = end.roundToPx()
+        val placeable = measurable.measure(
+            constraints.copy(
+                minWidth = (constraints.minWidth + startPx + endPx).coerceAtLeast(0),
+                maxWidth = if (constraints.hasBoundedWidth) {
+                    constraints.maxWidth + startPx + endPx
+                } else {
+                    constraints.maxWidth
+                },
+            ),
+        )
+        layout(constraints.maxWidth, placeable.height) {
+            placeable.place(-startPx, 0)
+        }
+    }
+
+/**
+ * 节点段大圆角表面容器（列表版，§6.10）：懒列表里逐 item 切片
+ * 拼接成整段容器——每片同 surfaceContainer 底、边距 16 内通栏、
+ * 内边距 12、卡间隙由片底 12 构成；首片顶圆角、末片底圆角
+ * 16dp 收口，中间片直角相接无缝。容器随内容滚动。
+ */
+@Composable
+private fun NodeContainerSlice(
+    first: Boolean,
+    last: Boolean,
+    horizontalMargin: Dp = 16.dp,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(
+        topStart = if (first) 16.dp else 0.dp,
+        topEnd = if (first) 16.dp else 0.dp,
+        bottomStart = if (last) 16.dp else 0.dp,
+        bottomEnd = if (last) 16.dp else 0.dp,
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalMargin)
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer),
+    ) {
+        Box(
+            modifier = Modifier.padding(
+                start = 12.dp,
+                end = 12.dp,
+                top = if (first) 12.dp else 0.dp,
+                bottom = 12.dp,
+            ),
+        ) {
+            content()
+        }
+    }
+}
+
+/**
+ * 节点段大圆角表面容器（网格版）：同列表版切片拼接，按行列
+ * 决定四角圆角与内边距（边缘 12、列间各 6 凑卡间隙 12；
+ * 首行顶内边距 12、每行底 12 凑行间隙）。末行补空切片收口。
+ */
+@Composable
+private fun NodeGridContainerSlice(
+    firstRow: Boolean,
+    lastRow: Boolean,
+    column: Int,
+    columns: Int,
+    content: @Composable () -> Unit,
+) {
+    val shape = RoundedCornerShape(
+        topStart = if (firstRow && column == 0) 16.dp else 0.dp,
+        topEnd = if (firstRow && column == columns - 1) 16.dp else 0.dp,
+        bottomStart = if (lastRow && column == 0) 16.dp else 0.dp,
+        bottomEnd = if (lastRow && column == columns - 1) 16.dp else 0.dp,
+    )
+    // 网格 contentPadding 左右各 22，边缘列切片向外扩 6 把容器
+    // 背景铺到边距 16 处；各列内边距统一 6/6，卡片等宽、
+    // 列间隙 12、卡到容器边缘 12（22+6-16）。
+    Box(
+        modifier = Modifier
+            .expandHorizontal(
+                start = if (column == 0) 6.dp else 0.dp,
+                end = if (column == columns - 1) 6.dp else 0.dp,
+            )
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer),
+    ) {
+        Box(
+            modifier = Modifier.padding(
+                start = 6.dp,
+                end = 6.dp,
+                top = if (firstRow) 12.dp else 0.dp,
+                bottom = 12.dp,
+            ),
+        ) {
+            content()
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1024,7 +1431,8 @@ private fun NodeRow(
                         .background(colors.primaryMuted)
                         .border(1.dp, colors.primaryBorder, RoundedCornerShape(MxCardRadius))
                 } else {
-                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(MxCardRadius))
+                    // 容器内卡片与 surfaceContainer 容器拉开一档：surface + outline
+                    Modifier.background(MiuixTheme.colorScheme.surface).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(MxCardRadius))
                 },
             )
             .combinedClickable(
@@ -1102,7 +1510,7 @@ private fun NodeGridCell(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(104.dp)
+            .height(88.dp)
             .clip(RoundedCornerShape(MxCardRadius))
             .then(
                 if (selected) {
@@ -1110,76 +1518,74 @@ private fun NodeGridCell(
                         .background(colors.primaryMuted)
                         .border(1.dp, colors.primaryBorder, RoundedCornerShape(MxCardRadius))
                 } else {
-                    Modifier.background(MiuixTheme.colorScheme.surfaceContainer).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(MxCardRadius))
+                    // 容器内卡片与 surfaceContainer 容器拉开一档：surface + outline
+                    Modifier.background(MiuixTheme.colorScheme.surface).border(1.dp, MiuixTheme.colorScheme.outline, RoundedCornerShape(MxCardRadius))
                 },
             )
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
             )
-            .padding(10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(end = 4.dp, bottom = 40.dp),
-        ) {
+        // 层级：名称（2 行）→ 来源/协议一行小字 → 底行协议左 + 延迟徽章右
+        Column(modifier = Modifier.fillMaxSize()) {
             Text(
                 // group cards carry functional tags — localize for display only
                 if (isGroupItem(item)) localizedGroupName(item.label) else item.label,
                 color = if (selected) colors.text else colors.textSecondary,
                 fontSize = 13.sp,
+                lineHeight = 16.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            item.source?.let { source ->
+            val subLine = when {
+                isGroupItem(item) -> null
+                item.source != null && item.node != null ->
+                    "${item.source} · ${item.node.protocolSummary()}"
+                item.source != null -> item.source
+                item.node != null -> item.node.protocolSummary()
+                else -> null
+            }
+            subLine?.let { source ->
                 Spacer(Modifier.height(2.dp))
                 Text(
                     source,
                     color = colors.textTertiary,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        // 协议信息独占一行（全宽），延迟徽章另起一行靠右；分组引用不带延迟
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(end = 4.dp),
-        ) {
-            when {
-                isGroupItem(item) -> Text(
-                    if (item.type.equals("urltest", true)) stringResource(R.string.nodes_group_urltest) else stringResource(R.string.nodes_group),
+            Spacer(Modifier.weight(1f))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    when {
+                        isGroupItem(item) && item.type.equals("urltest", true) ->
+                            stringResource(R.string.nodes_group_urltest)
+                        isGroupItem(item) -> stringResource(R.string.nodes_group)
+                        item.node != null -> item.node.type.wire.uppercase()
+                        else -> ""
+                    },
                     color = colors.textTertiary,
                     fontSize = 10.sp,
+                    fontFamily = if (isGroupItem(item)) null else FontFamily.Monospace,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-
-                item.node != null -> {
-                    Text(
-                        item.node.protocolSummary(),
-                        color = colors.textTertiary,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                }
-            }
-            if (!isGroupItem(item)) {
-                if (pending) {
-                    TestingSpinner(modifier = Modifier.align(Alignment.End))
+                Spacer(Modifier.width(6.dp))
+                if (isGroupItem(item)) {
+                    Text("›", color = colors.textTertiary, fontSize = 16.sp)
+                } else if (pending) {
+                    TestingSpinner()
                 } else {
-                    DelayBadge(
-                        delay = delay,
-                        modifier = Modifier.align(Alignment.End),
-                        tested = item.testedAt > 0,
-                    )
+                    DelayBadge(delay, tested = item.testedAt > 0)
                 }
             }
         }
@@ -1453,68 +1859,3 @@ fun EmptyHint(text: String) {
 /** One tab chip: a real core group, or a virtual 自动/智能 entry. */
 private data class GroupTab(val tag: String, val auto: Boolean)
 
-/**
- * 分组胶囊行(单行横滑):与分页一一对应,选中态跟随当前页,
- * 胶囊行自身可横滑,选中胶囊由调用方自动滚到可见。
- */
-@Composable
-private fun GroupCapsuleRow(
-    pages: List<TabPage>,
-    autoByTag: Map<String, Boolean>,
-    selectedIndex: Int,
-    state: LazyListState,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LocalInterstellarColors.current
-    LazyRow(
-        state = state,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        itemsIndexed(pages, key = { _, page -> page.tag }) { idx, page ->
-            val selected = idx == selectedIndex
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        if (selected) {
-                            MiuixTheme.colorScheme.primary
-                        } else {
-                            MiuixTheme.colorScheme.surfaceContainer
-                        },
-                    )
-                    .border(
-                        1.dp,
-                        if (selected) {
-                            MiuixTheme.colorScheme.primary
-                        } else {
-                            com.interstellar.proxy.ui.components.glass.glassOutlineColor()
-                        },
-                        RoundedCornerShape(50),
-                    )
-                    .clickable { onSelect(idx) }
-                    .padding(horizontal = 14.dp),
-            ) {
-                Text(
-                    // functional group tag — localize for display only
-                    localizedGroupName(page.tag),
-                    color = if (selected) androidx.compose.ui.graphics.Color.White else colors.textSecondary,
-                    fontSize = 14.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                )
-                if (autoByTag[page.tag] == true) {
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        "⚡",
-                        color = if (selected) androidx.compose.ui.graphics.Color.White else colors.textTertiary,
-                        fontSize = 11.sp,
-                    )
-                }
-            }
-        }
-    }
-}

@@ -74,9 +74,11 @@ import com.interstellar.proxy.ui.components.miuix.MxCard
 import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxHelpIcon
 import com.interstellar.proxy.ui.components.miuix.MxTitleWithHelp
+import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
 import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxSwitch
 import com.interstellar.proxy.ui.components.miuix.MxTextField
+import com.interstellar.proxy.ui.components.miuix.MxToggleRow
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
 import com.interstellar.proxy.ui.components.miuix.topChromeClearance
@@ -180,6 +182,97 @@ fun SettingsPage(
                 },
                 onClick = { onOpen(SettingsSubPage.ConnectionCore) },
             )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ---- 订阅（原订阅页「订阅设置」折叠卡整块搬家，组卡内展开；
+        // 二级页需改 MainActivity 路由、超出本轮文件范围，故一级展开）----
+        PrefSectionLabel(stringResource(R.string.subs_settings_title))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            val subsViewModel: AppViewModel = viewModel()
+            val subsContext = androidx.compose.ui.platform.LocalContext.current
+            val subsColors = LocalInterstellarColors.current
+            val subscriptions by subsViewModel.subscriptions.collectAsState()
+            val mixEnabled by subsViewModel.mixEnabled.collectAsState()
+            val mixIds by subsViewModel.mixSubscriptionIds.collectAsState()
+            val useRawConfig by subsViewModel.useRawConfig.collectAsState()
+            var autoUpdate by remember { mutableStateOf(Settings.autoUpdateEnabled) }
+            var interval by remember { mutableStateOf(Settings.autoUpdateIntervalHours) }
+            MxSectionLabel(stringResource(R.string.subs_config_mode_section))
+            MxToggleRow(
+                title = stringResource(R.string.subs_use_raw_config_title),
+                subtitle = when {
+                    useRawConfig -> stringResource(R.string.subs_use_raw_config_on)
+                    else -> stringResource(R.string.subs_use_raw_config_off)
+                },
+                help = stringResource(R.string.subs_use_raw_config_footer),
+                checked = useRawConfig,
+                onChange = { subsViewModel.setUseRawConfig(it) },
+            )
+            MxSectionLabel(stringResource(R.string.subs_mix_section))
+            MxToggleRow(
+                title = stringResource(R.string.subs_mix_title),
+                subtitle = when {
+                    useRawConfig -> stringResource(R.string.subs_mix_unavailable)
+                    mixEnabled -> stringResource(R.string.subs_mix_checked_count, mixIds.size, subscriptions.size)
+                    else -> null
+                },
+                help = stringResource(R.string.subs_mix_footer),
+                checked = mixEnabled,
+                enabled = !useRawConfig,
+                onChange = { subsViewModel.setMixEnabled(it) },
+            )
+            MxSectionLabel(stringResource(R.string.subs_auto_update_section))
+            MxToggleRow(
+                title = stringResource(R.string.subs_auto_update_title),
+                help = stringResource(R.string.subs_auto_update_footer),
+                checked = autoUpdate,
+                onChange = {
+                    autoUpdate = it
+                    Settings.autoUpdateEnabled = it
+                    UpdateWorker.reschedule(subsContext)
+                },
+            )
+            if (autoUpdate) {
+                // 档位型数值竖排勾选行（§4.3），不用横排分段条
+                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                    listOf(
+                        1 to stringResource(R.string.subs_interval_hourly),
+                        6 to stringResource(R.string.subs_interval_6h),
+                        12 to stringResource(R.string.subs_interval_12h),
+                        24 to stringResource(R.string.subs_interval_daily),
+                    ).forEach { (hours, label) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    interval = hours
+                                    Settings.autoUpdateIntervalHours = hours
+                                    UpdateWorker.reschedule(subsContext)
+                                }
+                                .padding(vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 15.sp,
+                                color = subsColors.text,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (interval == hours) {
+                                Text(
+                                    text = "✓",
+                                    color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(12.dp))

@@ -404,14 +404,6 @@ object Settings {
             commit()
         }
 
-    /** 订阅页「订阅设置」折叠卡是否展开；默认收起。 */
-    var subsSettingsExpanded: Boolean
-        get() = properties.getProperty("subsSettingsExpanded", "false").toBoolean()
-        set(value) {
-            properties.setProperty("subsSettingsExpanded", value.toString())
-            commit()
-        }
-
     /** 开机后自动连接之外：应用锁（系统生物识别/设备凭据），默认关。 */
     var appLockEnabled: Boolean
         get() = properties.getProperty("appLockEnabled", "false").toBoolean()

@@ -177,7 +177,6 @@
     <string name="dash_scope_off">Off</string>
     <string name="dash_label_switch">Switch mode</string>
     <string name="dash_core_label">Core</string>
-    <string name="dash_caption_core">Core</string>
     <string name="dash_caption_traffic">Traffic</string>
     <string name="dash_traffic_summary">Σ %1$s · %2$d conns</string>
     <string name="dash_traffic_total">Total %1$s</string>
@@ -190,6 +189,9 @@
     <string name="dash_mix_subs">Mix · %1$d subs</string>
     <string name="dash_subs_none">None</string>
     <string name="dash_caption_subs">Subscription</string>
+    <string name="dash_stat_connections">Connections</string>
+    <string name="dash_stat_runtime">Runtime</string>
+    <string name="dash_group_core_exit">Core &amp; exit</string>
     <string name="dash_sub_nodes">%1$d nodes</string>
     <string name="dash_sub_nodes_quota">%1$d nodes · %2$s / %3$s</string>
     <string name="dash_disconnect">Disconnect</string>
@@ -565,6 +567,9 @@
 
     <string name="nodes_search_hint">Search name / protocol / source</string>
     <string name="nodes_filter_bad_only">Timeout / untested only</string>
+    <string name="nodes_tools_title">Filter &amp; sort</string>
+    <string name="nodes_sort_label">Sort</string>
+    <string name="nodes_exit_unknown">Current exit</string>
     <string name="nodes_search_empty">No matching nodes</string>
     <string name="import_offer_title">Import subscription</string>
     <string name="import_offer_url_summary">A subscription link was found. Import it?</string>

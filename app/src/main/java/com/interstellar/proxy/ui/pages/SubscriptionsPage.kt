@@ -1,8 +1,10 @@
 package com.interstellar.proxy.ui.pages
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.compose.foundation.layout.heightIn
+import com.interstellar.proxy.ui.components.glass.BackToTopButton
+import com.interstellar.proxy.ui.components.glass.GlassDegrade
 import com.interstellar.proxy.ui.components.glass.GlassToast
+import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
 import androidx.compose.ui.platform.LocalContext
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -32,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.foundation.clickable
@@ -48,10 +51,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,24 +66,22 @@ import androidx.compose.ui.unit.sp
 import com.interstellar.proxy.R
 import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.SubscriptionRepository
-import com.interstellar.proxy.data.UpdateWorker
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.components.miuix.MxButton
 import com.interstellar.proxy.ui.components.miuix.MxDialogActions
 import com.interstellar.proxy.ui.components.miuix.MxButtonStyle
 import com.interstellar.proxy.ui.components.miuix.MxCard
-import com.interstellar.proxy.ui.components.miuix.MxCollapseCard
+import com.interstellar.proxy.ui.components.miuix.MxCardRadius
 import com.interstellar.proxy.ui.components.miuix.MxDialog
 import com.interstellar.proxy.ui.components.miuix.MxSectionLabel
-import com.interstellar.proxy.ui.components.miuix.MxSegmented
 import com.interstellar.proxy.ui.components.miuix.MxTextField
-import com.interstellar.proxy.ui.components.miuix.MxToggleRow
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
 import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import io.nekohasekai.libbox.Libbox
+import kotlinx.coroutines.launch
 import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 
@@ -90,7 +94,9 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
     val activeId by viewModel.activeSubscriptionId.collectAsState()
     val mixEnabled by viewModel.mixEnabled.collectAsState()
     val mixIds by viewModel.mixSubscriptionIds.collectAsState()
-    val useRawConfig by viewModel.useRawConfig.collectAsState()
+    val toast by viewModel.toast.collectAsState()
+    val scrollState = rememberScrollState()
+    val scrollScope = rememberCoroutineScope()
     var showAdd by remember { mutableStateOf(false) }
     var scanSeedUrl by remember { mutableStateOf("") }
     var scanSeedText by remember { mutableStateOf("") }
@@ -114,11 +120,6 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
     }
     var editTarget by remember { mutableStateOf<SubscriptionRepository.Subscription?>(null) }
     var deleteTarget by remember { mutableStateOf<SubscriptionRepository.Subscription?>(null) }
-    var autoUpdate by remember { mutableStateOf(Settings.autoUpdateEnabled) }
-    var interval by remember { mutableStateOf(Settings.autoUpdateIntervalHours) }
-    var settingsExpanded by remember {
-        mutableStateOf(Settings.subsSettingsExpanded)
-    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         PullToRefreshBox(
@@ -132,174 +133,75 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     title = stringResource(R.string.subs_title),
                     modifier = Modifier.padding(horizontal = 16.dp),
                     trailing = {
-                        // 触控高 48dp（§7.3 文字钮口径；旧版纵 padding 9 约 37dp）
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(50))
-                                .clickable {
-                                    scanSeedUrl = ""
-                                    scanSeedText = ""
-                                    showAdd = true
-                                }
-                                .padding(horizontal = 14.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.subs_add),
-                                color = colors.accent,
-                                fontSize = 14.sp,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                            )
-                        }
+                        // 顶栏玻璃圆钮（§7.3）：48dp、+ 图标、钮体细描边与
+                        // 主题前景色由 LiquidGlassIconButton 内建（同首页先例）
+                        LiquidGlassIconButton(
+                            icon = Icons.Filled.Add,
+                            contentDescription = stringResource(R.string.subs_add),
+                            onClick = {
+                                scanSeedUrl = ""
+                                scanSeedText = ""
+                                showAdd = true
+                            },
+                        )
                     },
                 )
             },
         ) { contentMod ->
         Column(
             modifier = contentMod
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(Modifier.height(topChromeClearance()))
 
-            val intervalLabel = when (interval) {
-                1 -> stringResource(R.string.subs_interval_hourly)
-                12 -> stringResource(R.string.subs_interval_12h)
-                24 -> stringResource(R.string.subs_interval_daily)
-                else -> stringResource(R.string.subs_interval_6h)
-            }
-            val autoUpdateSummary = if (autoUpdate) {
-                stringResource(R.string.subs_settings_autoupdate_on, intervalLabel)
-            } else {
-                stringResource(R.string.subs_settings_autoupdate_off)
-            }
-            val settingsSummary = when {
-                useRawConfig -> stringResource(R.string.subs_settings_summary_raw, autoUpdateSummary)
-                mixEnabled -> stringResource(
-                    R.string.subs_settings_summary_mix,
-                    mixIds.size,
-                    subscriptions.size,
-                    autoUpdateSummary,
-                )
-                else -> autoUpdateSummary
-            }
-            MxCollapseCard(
-                title = stringResource(R.string.subs_settings_title),
-                summary = settingsSummary,
-                expanded = settingsExpanded,
-                onToggle = {
-                    settingsExpanded = !settingsExpanded
-                    Settings.subsSettingsExpanded = settingsExpanded
-                },
-            ) {
-                MxSectionLabel(stringResource(R.string.subs_config_mode_section))
-                MxToggleRow(
-                    title = stringResource(R.string.subs_use_raw_config_title),
-                    subtitle = when {
-                        useRawConfig -> stringResource(R.string.subs_use_raw_config_on)
-                        else -> stringResource(R.string.subs_use_raw_config_off)
-                    },
-                    help = stringResource(R.string.subs_use_raw_config_footer),
-                    checked = useRawConfig,
-                    onChange = { viewModel.setUseRawConfig(it) },
-                )
-                MxSectionLabel(stringResource(R.string.subs_mix_section))
-                MxToggleRow(
-                    title = stringResource(R.string.subs_mix_title),
-                    subtitle = when {
-                        useRawConfig -> stringResource(R.string.subs_mix_unavailable)
-                        mixEnabled -> stringResource(R.string.subs_mix_checked_count, mixIds.size, subscriptions.size)
-                        else -> null
-                    },
-                    help = stringResource(R.string.subs_mix_footer),
-                    checked = mixEnabled,
-                    enabled = !useRawConfig,
-                    onChange = { viewModel.setMixEnabled(it) },
-                )
-                MxSectionLabel(stringResource(R.string.subs_auto_update_section))
-                MxToggleRow(
-                    title = stringResource(R.string.subs_auto_update_title),
-                    help = stringResource(R.string.subs_auto_update_footer),
-                    checked = autoUpdate,
-                    onChange = {
-                        autoUpdate = it
-                        Settings.autoUpdateEnabled = it
-                        UpdateWorker.reschedule(context)
-                    },
-                )
-                if (autoUpdate) {
-                    // 档位型数值竖排勾选行（§4.3），不用横排分段条
-                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                        listOf(
-                            1 to stringResource(R.string.subs_interval_hourly),
-                            6 to stringResource(R.string.subs_interval_6h),
-                            12 to stringResource(R.string.subs_interval_12h),
-                            24 to stringResource(R.string.subs_interval_daily),
-                        ).forEach { (hours, label) ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clickable {
-                                        interval = hours
-                                        Settings.autoUpdateIntervalHours = hours
-                                        UpdateWorker.reschedule(context)
-                                    }
-                                    .padding(vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 15.sp,
-                                    color = colors.text,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (interval == hours) {
-                                    Text(
-                                        text = "✓",
-                                        color = MiuixTheme.colorScheme.primary,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-
-            Spacer(Modifier.height(8.dp))
             MxSectionLabel(stringResource(R.string.subs_list_section))
 
             if (subscriptions.isEmpty()) {
                 EmptyHint(text = stringResource(R.string.subs_empty_hint))
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    subscriptions.forEach { sub ->
-                        val isActive = !mixEnabled && sub.id == activeId
-                        MxCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = 0.dp,
-                            // 使用中的卡片用强调色描边（primaryBorder 只有 30% 透明度，这里不够明显）
-                            border = if (isActive) colors.primary.copy(alpha = 0.6f) else null,
-                        ) {
-                            SubscriptionCard(
-                                sub = sub,
-                                active = isActive,
-                                checked = if (mixEnabled) sub.id in mixIds else null,
-                                onClick = {
-                                    if (mixEnabled) {
-                                        viewModel.toggleMixSubscription(sub.id)
-                                    } else {
-                                        viewModel.activateSubscription(sub.id)
-                                    }
-                                },
-                                onRefresh = { viewModel.refreshSubscription(sub.id, fromPull = false) },
-                                onEdit = { editTarget = sub },
-                                onDelete = { deleteTarget = sub },
-                            )
+                // 大圆角表面容器卡（§6.10 长列表口径，同节点页）：边距 16 内
+                // 通栏、圆角 16、surfaceContainer、容器内边距 12、卡间隙 12；
+                // 订阅卡底色改 surface 与容器拉开一档、加细描边定界。
+                MxCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = 12.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        subscriptions.forEach { sub ->
+                            val isActive = !mixEnabled && sub.id == activeId
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(MxCardRadius))
+                                    .background(MiuixTheme.colorScheme.surface)
+                                    .border(
+                                        // 使用中的卡片用强调色描边（primaryBorder 只有 30% 透明度，这里不够明显）
+                                        width = if (isActive) 2.dp else 1.dp,
+                                        color = if (isActive) {
+                                            colors.primary.copy(alpha = 0.6f)
+                                        } else {
+                                            MiuixTheme.colorScheme.outline
+                                        },
+                                        shape = RoundedCornerShape(MxCardRadius),
+                                    ),
+                            ) {
+                                SubscriptionCard(
+                                    sub = sub,
+                                    active = isActive,
+                                    checked = if (mixEnabled) sub.id in mixIds else null,
+                                    onClick = {
+                                        if (mixEnabled) {
+                                            viewModel.toggleMixSubscription(sub.id)
+                                        } else {
+                                            viewModel.activateSubscription(sub.id)
+                                        }
+                                    },
+                                    onRefresh = { viewModel.refreshSubscription(sub.id, fromPull = false) },
+                                    onEdit = { editTarget = sub },
+                                    onDelete = { deleteTarget = sub },
+                                )
+                            }
                         }
                     }
                 }
@@ -309,6 +211,30 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
         } // ScrollTopChrome
         }
         SubscriptionsToast(viewModel, Modifier.align(Alignment.BottomCenter))
+
+        // 回到顶部玻璃钮（§6.10）：本页是 Column 滚动、无 LazyListState，
+        // 用同款 BackToTopButton；阈值照 BackToTopForLazy 口径约 1.5 屏，
+        // 订阅少滚不过阈值不浮现；Toast 在场时隐藏、不叠第三层玻璃。
+        // 底边停在悬浮底栏上方 12dp：LocalDockBottomInset = 导航 inset +
+        // 112（栏顶在其上 28），故回顶钮底距 = inset - 16。
+        val backToTopThresholdPx = with(LocalDensity.current) {
+            (LocalConfiguration.current.screenHeightDp.dp * 1.5f).roundToPx()
+        }
+        BackToTopButton(
+            visible = scrollState.value > backToTopThresholdPx && toast == null,
+            onClick = {
+                scrollScope.launch {
+                    if (GlassDegrade.reduceMotion) scrollState.scrollTo(0)
+                    else scrollState.animateScrollTo(0)
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(
+                    end = 16.dp,
+                    bottom = (LocalDockBottomInset.current - 16.dp).coerceAtLeast(16.dp),
+                ),
+        )
     }
 
     editTarget?.let { target ->
@@ -420,7 +346,7 @@ private fun SubscriptionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -456,55 +382,23 @@ private fun SubscriptionCard(
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (sub.totalBytes > 0) {
-                    "${Libbox.formatBytes(used)} / ${Libbox.formatBytes(sub.totalBytes)}"
-                } else {
-                    expireText ?: " "
-                },
-                color = colors.textTertiary,
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.subs_node_count, sub.nodes.size),
-                color = colors.textSecondary,
-                fontSize = 13.sp,
-            )
-            val format = com.interstellar.proxy.data.subscription.RawConfigFormat.from(sub.configFormat)
-            if (format != null) {
-                Spacer(Modifier.width(8.dp))
-                // raw only takes effect when the format matches the running
-                // core and the retained body is still on disk — show the truth
-                val rawOn = Settings.useRawConfigEnabled
-                val coreKind = Settings.coreKind
-                val matchesCore = when (format) {
-                    com.interstellar.proxy.data.subscription.RawConfigFormat.CLASH ->
-                        coreKind == com.interstellar.proxy.core.CoreKind.MIHOMO
-                    com.interstellar.proxy.data.subscription.RawConfigFormat.SINGBOX ->
-                        coreKind == com.interstellar.proxy.core.CoreKind.SINGBOX
-                    com.interstellar.proxy.data.subscription.RawConfigFormat.XRAY ->
-                        coreKind == com.interstellar.proxy.core.CoreKind.XRAY
-                }
-                val effective = rawOn && matchesCore &&
-                    SubscriptionRepository.rawFileOf(sub.id).isFile
-                FormatBadge(
-                    label = format.label,
-                    active = rawOn,
-                    activeHint = if (effective) {
-                        stringResource(R.string.subs_raw_badge_on)
-                    } else {
-                        stringResource(R.string.subs_raw_badge_fallback)
-                    },
-                )
+        Spacer(Modifier.height(6.dp))
+        // 副行：用量 · 到期 · 节点数一行收口（旧版用量/节点数左右散排、
+        // 到期另起一行、格式胶囊挤在副行尾）
+        val sublineParts = buildList {
+            if (sub.totalBytes > 0) {
+                add("${Libbox.formatBytes(used)} / ${Libbox.formatBytes(sub.totalBytes)}")
             }
+            expireText?.let { add(it) }
+            add(stringResource(R.string.subs_node_count, sub.nodes.size))
         }
-        if (sub.totalBytes > 0 && expireText != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(expireText, color = colors.textTertiary, fontSize = 13.sp)
-        }
+        Text(
+            sublineParts.joinToString(" · "),
+            color = colors.textTertiary,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (sub.totalBytes > 0) {
             Spacer(Modifier.height(12.dp))
             Box(
@@ -512,10 +406,9 @@ private fun SubscriptionCard(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp))
-                    // 轨道色统一（0.5.29）：旧 lerp(bgDeep, text) 是逐卡
-                    // 手调的藏青灰；改主题 surface 令牌，在
-                    // surfaceContainer 卡面上成凹槽，与首页同口径。
-                    .background(MiuixTheme.colorScheme.surface),
+                    // 轨道色：卡底已改 surface 与容器拉开一档，轨道反用
+                    // surfaceContainer 成凹槽（同首页口径）
+                    .background(MiuixTheme.colorScheme.surfaceContainer),
             ) {
                 val animated by animateFloatAsState(
                     targetValue = ratio,
@@ -536,12 +429,43 @@ private fun SubscriptionCard(
                 )
             }
         }
+        // 格式标签：进度条下独立小胶囊行，不再挤副行
+        val format = com.interstellar.proxy.data.subscription.RawConfigFormat.from(sub.configFormat)
+        if (format != null) {
+            // raw only takes effect when the format matches the running
+            // core and the retained body is still on disk — show the truth
+            val rawOn = Settings.useRawConfigEnabled
+            val coreKind = Settings.coreKind
+            val matchesCore = when (format) {
+                com.interstellar.proxy.data.subscription.RawConfigFormat.CLASH ->
+                    coreKind == com.interstellar.proxy.core.CoreKind.MIHOMO
+                com.interstellar.proxy.data.subscription.RawConfigFormat.SINGBOX ->
+                    coreKind == com.interstellar.proxy.core.CoreKind.SINGBOX
+                com.interstellar.proxy.data.subscription.RawConfigFormat.XRAY ->
+                    coreKind == com.interstellar.proxy.core.CoreKind.XRAY
+            }
+            val effective = rawOn && matchesCore &&
+                SubscriptionRepository.rawFileOf(sub.id).isFile
+            Spacer(Modifier.height(10.dp))
+            Row {
+                FormatBadge(
+                    label = format.label,
+                    active = rawOn,
+                    activeHint = if (effective) {
+                        stringResource(R.string.subs_raw_badge_on)
+                    } else {
+                        stringResource(R.string.subs_raw_badge_fallback)
+                    },
+                )
+            }
+        }
         Spacer(Modifier.height(14.dp))
-        // 动作行：40dp 触控文字钮、同排间距收口；删除独立置右（旧版是
-        // 约 20dp 的裸文字链、间距 20、删除混在链里）
+        // 动作行（§7）：40dp 触控文字钮、同排间距 8dp；更新主色，
+        // 删除危险色独立置右、不做玻璃、不与普通钮贴排
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             SubActionText(stringResource(R.string.subs_edit), colors.accent) { onEdit() }
             if (sub.url != null) {
@@ -563,7 +487,11 @@ private fun SubscriptionCard(
                     }
                     copied = true
                 }
-                SubActionText(stringResource(R.string.subs_update), colors.accent) { onRefresh() }
+                SubActionText(
+                    stringResource(R.string.subs_update),
+                    colors.primary,
+                    FontWeight.SemiBold,
+                ) { onRefresh() }
             }
             Spacer(Modifier.weight(1f))
             SubActionText(stringResource(R.string.subs_delete), colors.danger) { onDelete() }
@@ -576,6 +504,7 @@ private fun SubscriptionCard(
 private fun SubActionText(
     text: String,
     color: androidx.compose.ui.graphics.Color,
+    fontWeight: FontWeight = FontWeight.Normal,
     onClick: () -> Unit,
 ) {
     Box(
@@ -584,9 +513,9 @@ private fun SubActionText(
             .height(40.dp)
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
+            .padding(horizontal = 4.dp),
     ) {
-        Text(text, color = color, fontSize = 15.sp)
+        Text(text, color = color, fontSize = 15.sp, fontWeight = fontWeight)
     }
 }
 
