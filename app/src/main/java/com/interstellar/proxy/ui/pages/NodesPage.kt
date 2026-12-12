@@ -460,14 +460,6 @@ fun NodesPage(viewModel: AppViewModel) {
         if (arrived.isNotEmpty()) pendingTags -= arrived
     }
 
-    val activeSub = subscriptions.find { it.id == activeId }
-    val subNote = when {
-        mixEnabled && mixIds.isNotEmpty() ->
-            subscriptions.filter { it.id in mixIds }.joinToString(" · ") { it.name }
-        activeSub != null -> activeSub.name
-        else -> null
-    }
-
     // ── 分组 tab: 虚拟 自动/智能 置前(仅程序生成配置),后跟真实分组 ──
     val tabs = buildList {
         if (virtualTabs) {
@@ -551,26 +543,39 @@ fun NodesPage(viewModel: AppViewModel) {
     val exitIp = (probe as? ProbeState.Done)?.result?.ip?.takeIf { it.isNotBlank() }
         ?: Settings.lastExitIp.takeIf { it.isNotBlank() }
 
+    // 顶栏模糊外部驱动：分页+LazyGrid 的嵌套滚动累计到不了
+    // ScrollTopChrome（0.7.0 真机实证带子不显），由当前页列表
+    // 状态直供累计滚动 px（首项偏移，滚过首项即满强度）。
+    val nodesScrollPx = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     ScrollTopChrome(
         topBar = {
+            // 订阅名改走底部订阅胶囊行，顶栏只留居中标题
             MxTopBar(
                 title = stringResource(R.string.nodes_title),
-                titleNote = subNote,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         },
+        externalScrollPx = { nodesScrollPx.floatValue },
     ) { contentMod ->
     Column(
         modifier = contentMod,
     ) {
-        Spacer(Modifier.height(topChromeClearance()))
+        // 不再 Spacer 占位把分页视口顶到标题下：分页全高铺到
+        // 顶栏之下，列表靠 contentPadding 顶部让位，滚动时内容
+        // 真正穿过 §6.6 渐进模糊带（0.7.0 模糊没了的根因）。
 
         val initialPageIndex = pages.indexOfFirst { it.tag == (activeTab ?: mainGroup?.tag) }
             .let { if (it < 0) 0 else it }
         val initialComputed = computedByTag[pages[initialPageIndex].tag]
 
         if (initialComputed == null || initialComputed.nodeItems.isEmpty()) {
-            Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+            Box(
+                modifier = Modifier.padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = topChromeClearance(),
+                ),
+            ) {
                 EmptyHint(
                     text = if (mixEnabled) {
                         stringResource(R.string.nodes_empty_mix)
@@ -685,21 +690,53 @@ fun NodesPage(viewModel: AppViewModel) {
             val dockInset = LocalDockBottomInset.current
             val showMiniBar = status == Status.Started
             val showChips = pages.size > 1
+            // 订阅胶囊行（0.7.1）：多订阅时底部常驻切换，单订阅隐藏。
+            // 层叠自下：底栏 →12→ 出口迷你条 →12→ 分组胶囊 →12→
+            // 订阅胶囊 →12→ 回顶钮。订阅与分组分行不合并：来源与
+            // 分组是两层语义，合并一行分段会混淆选中态。
+            val showSubChips = subscriptions.size > 1
             val floatBase = (dockInset - 16.dp).coerceAtLeast(0.dp)
             val miniBarBottom = floatBase
             val chipsBottom = floatBase +
                 if (showMiniBar) (44 + 12 - 6).dp else (-6).dp
+            val subChipsBottom = chipsBottom +
+                if (showChips) (36 + 12).dp else 0.dp
             val backTopBottom = floatBase + when {
+                showSubChips -> ((if (showMiniBar) 44 + 12 else 0) +
+                    (if (showChips) 36 + 12 else 0) + 36 + 12).dp
                 showChips -> ((if (showMiniBar) 44 + 12 else 0) + 36 + 12).dp
                 showMiniBar -> (44 + 12).dp
                 else -> 0.dp
             }
             // 列表底部让位 = 最高常驻浮层视觉顶 + 12 呼吸
-            val listBottomPadding = dockInset + when {
-                showMiniBar && showChips -> 88.dp
-                showChips -> 32.dp
-                showMiniBar -> 40.dp
-                else -> 0.dp
+            val listBottomPadding = dockInset +
+                (if (showMiniBar) 40.dp else 0.dp) +
+                (if (showChips) 48.dp else 0.dp) +
+                (if (showSubChips) 48.dp else 0.dp) -
+                // 无迷你条时胶囊行视觉底边低 16dp，让位同步扣回
+                (if (!showMiniBar && (showChips || showSubChips)) 16.dp else 0.dp)
+            // 顶栏模糊外部驱动：当前页列表滚动量直供 ScrollTopChrome
+            LaunchedEffect(pagerState.currentPage, gridView) {
+                snapshotFlow {
+                    val page = pages.getOrNull(pagerState.currentPage)
+                    if (page == null) {
+                        0f
+                    } else if (gridView) {
+                        val st = gridStates[page.tag]
+                        if (st == null || st.firstVisibleItemIndex == 0) {
+                            (st?.firstVisibleItemScrollOffset ?: 0).toFloat()
+                        } else {
+                            1000f
+                        }
+                    } else {
+                        val st = listStates[page.tag]
+                        if (st == null || st.firstVisibleItemIndex == 0) {
+                            (st?.firstVisibleItemScrollOffset ?: 0).toFloat()
+                        } else {
+                            1000f
+                        }
+                    }
+                }.collect { nodesScrollPx.floatValue = it }
             }
             val floatingHidden = detailItem != null || showTools
 
@@ -784,6 +821,7 @@ fun NodesPage(viewModel: AppViewModel) {
                             contentPadding = PaddingValues(
                                 start = 22.dp,
                                 end = 22.dp,
+                                top = topChromeClearance(),
                                 bottom = listBottomPadding,
                             ),
                             modifier = Modifier.fillMaxSize(),
@@ -871,7 +909,10 @@ fun NodesPage(viewModel: AppViewModel) {
                     LazyColumn(
                         state = listStates.getValue(page.tag),
                         verticalArrangement = Arrangement.spacedBy(0.dp),
-                        contentPadding = PaddingValues(bottom = listBottomPadding),
+                        contentPadding = PaddingValues(
+                            top = topChromeClearance(),
+                            bottom = listBottomPadding,
+                        ),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         item(key = "\u0000nodes-search") {
@@ -962,6 +1003,38 @@ fun NodesPage(viewModel: AppViewModel) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = chipsBottom),
+                )
+            }
+
+            // ── 订阅胶囊行（0.7.1）：分组胶囊上方 12dp 常驻；
+            // Mix 模式多选勾选、普通模式单选激活，选中跟随当前订阅 ──
+            if (showSubChips && !floatingHidden) {
+                val subSelectedIndices = if (mixEnabled) {
+                    subscriptions.indices
+                        .filter { subscriptions[it].id in mixIds }
+                        .toSet()
+                } else {
+                    subscriptions.indices
+                        .filter { subscriptions[it].id == activeId }
+                        .toSet()
+                }
+                FloatingFilterChips(
+                    labels = subscriptions.map { it.name },
+                    selectedIndex = subSelectedIndices.firstOrNull() ?: 0,
+                    selectedIndices = subSelectedIndices,
+                    onSelect = { idx ->
+                        val sub = subscriptions.getOrNull(idx)
+                        if (sub != null) {
+                            if (mixEnabled) {
+                                viewModel.toggleMixSubscription(sub.id)
+                            } else {
+                                viewModel.activateSubscription(sub.id)
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = subChipsBottom),
                 )
             }
 

@@ -403,6 +403,7 @@ fun AppRoot(
                                     onOpen = { sub -> push(sub) },
                                     onSplitRulesEnabled = { appViewModel.setSplitRulesEnabled(it) },
                                 )
+                                SettingsSubPage.SubscriptionSettings -> com.interstellar.proxy.ui.pages.SubscriptionSettingsPage()
                                 SettingsSubPage.DataBackup -> com.interstellar.proxy.ui.pages.DataBackupSettingsPage()
                                 SettingsSubPage.SecurityLock -> com.interstellar.proxy.ui.pages.SecuritySettingsPage()
                                 SettingsSubPage.Advanced -> com.interstellar.proxy.ui.pages.AdvancedSettingsPage { sub -> push(sub) }

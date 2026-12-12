@@ -153,6 +153,9 @@ fun FloatingFilterChips(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    // 多选形态（节点页订阅胶囊 Mix 模式）：非 null 时以集合判选中，
+    // selectedIndex 仍作自动横滚锚点（首个选中项）
+    selectedIndices: Set<Int>? = null,
 ) {
     val scheme = MiuixTheme.colorScheme
     val dark = scheme.surfaceContainer.luminance() < 0.5f
@@ -201,7 +204,7 @@ fun FloatingFilterChips(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         labels.forEachIndexed { idx, label ->
-            val selected = idx == selectedIndex
+            val selected = selectedIndices?.contains(idx) ?: (idx == selectedIndex)
             val shape = RoundedCornerShape(18.dp)
             Box(
                 contentAlignment = Alignment.Center,

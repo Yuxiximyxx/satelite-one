@@ -66,6 +66,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun ScrollTopChrome(
     modifier: Modifier = Modifier,
     topBar: @Composable () -> Unit,
+    // 外部滚动驱动（节点页分页+LazyGrid 嵌套滚动累计不可靠时由页面
+    // 按列表状态直供累计滚动 px，与嵌套累计取大者）
+    externalScrollPx: (() -> Float)? = null,
     content: @Composable (contentModifier: Modifier) -> Unit,
 ) {
     val hazeState = rememberHazeState()
@@ -102,7 +105,11 @@ fun ScrollTopChrome(
     }
     // 带是否生效只看「滚过没有」这个布尔（派生状态，翻转才重组）：
     // 静止时带子整层不存在，不是靠 alpha 藏着
-    val bandActive by remember { derivedStateOf { scrollPx.floatValue > 0.5f } }
+    val bandActive by remember {
+        derivedStateOf {
+            maxOf(scrollPx.floatValue, externalScrollPx?.invoke() ?: 0f) > 0.5f
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         content(
@@ -119,7 +126,9 @@ fun ScrollTopChrome(
                     .zIndex(2f)
                     .height(with(density) { chromeHeightPx.toDp() })
                     .graphicsLayer {
-                        alpha = (scrollPx.floatValue / fadePx).coerceIn(0f, 1f)
+                        alpha = (
+                            maxOf(scrollPx.floatValue, externalScrollPx?.invoke() ?: 0f) / fadePx
+                            ).coerceIn(0f, 1f)
                     }
                     .hazeEffect(state = hazeState, style = style) {
                         progressive = HazeProgressive.verticalGradient(

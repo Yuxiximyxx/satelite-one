@@ -101,7 +101,7 @@ fun setLanguageChangedListener(listener: () -> Unit) {
     onLanguageChanged = listener
 }
 
-enum class SettingsSubPage { Settings, About, PerApp, Connections, Logs, Rules, Dns, Proxy, Appearance, ConnectionCore, DataBackup, SecurityLock, Advanced }
+enum class SettingsSubPage { Settings, About, PerApp, Connections, Logs, Rules, Dns, Proxy, Appearance, ConnectionCore, SubscriptionSettings, DataBackup, SecurityLock, Advanced }
 
 /** Bottom-dock root tabs (satelite's navbar, phone layout). */
 enum class MainTab { Home, Nodes, Subscriptions, Settings }
@@ -119,6 +119,7 @@ fun settingsSubPageTitle(page: SettingsSubPage): String = when (page) {
     SettingsSubPage.Proxy -> stringResource(R.string.settings_subpage_proxy)
     SettingsSubPage.Appearance -> stringResource(R.string.settings_section_appearance)
     SettingsSubPage.ConnectionCore -> stringResource(R.string.settings_cat_connection_core)
+    SettingsSubPage.SubscriptionSettings -> stringResource(R.string.subs_settings_title)
     SettingsSubPage.DataBackup -> stringResource(R.string.settings_cat_data_backup)
     SettingsSubPage.SecurityLock -> stringResource(R.string.settings_cat_security_lock)
     SettingsSubPage.Advanced -> stringResource(R.string.settings_cat_advanced)
@@ -186,93 +187,41 @@ fun SettingsPage(
 
         Spacer(Modifier.height(12.dp))
 
-        // ---- 订阅（原订阅页「订阅设置」折叠卡整块搬家，组卡内展开；
-        // 二级页需改 MainActivity 路由、超出本轮文件范围，故一级展开）----
+        // ---- 订阅设置（0.7.1 改二级页：一级只留导航行+摘要，
+        // 配置模式/合并/自动更新整块下沉子页，不再平铺占大半屏）----
         PrefSectionLabel(stringResource(R.string.subs_settings_title))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             val subsViewModel: AppViewModel = viewModel()
-            val subsContext = androidx.compose.ui.platform.LocalContext.current
-            val subsColors = LocalInterstellarColors.current
             val subscriptions by subsViewModel.subscriptions.collectAsState()
             val mixEnabled by subsViewModel.mixEnabled.collectAsState()
             val mixIds by subsViewModel.mixSubscriptionIds.collectAsState()
-            val useRawConfig by subsViewModel.useRawConfig.collectAsState()
-            var autoUpdate by remember { mutableStateOf(Settings.autoUpdateEnabled) }
-            var interval by remember { mutableStateOf(Settings.autoUpdateIntervalHours) }
-            MxSectionLabel(stringResource(R.string.subs_config_mode_section))
-            MxToggleRow(
-                title = stringResource(R.string.subs_use_raw_config_title),
-                subtitle = when {
-                    useRawConfig -> stringResource(R.string.subs_use_raw_config_on)
-                    else -> stringResource(R.string.subs_use_raw_config_off)
-                },
-                help = stringResource(R.string.subs_use_raw_config_footer),
-                checked = useRawConfig,
-                onChange = { subsViewModel.setUseRawConfig(it) },
-            )
-            MxSectionLabel(stringResource(R.string.subs_mix_section))
-            MxToggleRow(
-                title = stringResource(R.string.subs_mix_title),
-                subtitle = when {
-                    useRawConfig -> stringResource(R.string.subs_mix_unavailable)
-                    mixEnabled -> stringResource(R.string.subs_mix_checked_count, mixIds.size, subscriptions.size)
-                    else -> null
-                },
-                help = stringResource(R.string.subs_mix_footer),
-                checked = mixEnabled,
-                enabled = !useRawConfig,
-                onChange = { subsViewModel.setMixEnabled(it) },
-            )
-            MxSectionLabel(stringResource(R.string.subs_auto_update_section))
-            MxToggleRow(
-                title = stringResource(R.string.subs_auto_update_title),
-                help = stringResource(R.string.subs_auto_update_footer),
-                checked = autoUpdate,
-                onChange = {
-                    autoUpdate = it
-                    Settings.autoUpdateEnabled = it
-                    UpdateWorker.reschedule(subsContext)
-                },
-            )
-            if (autoUpdate) {
-                // 档位型数值竖排勾选行（§4.3），不用横排分段条
-                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
-                    listOf(
-                        1 to stringResource(R.string.subs_interval_hourly),
-                        6 to stringResource(R.string.subs_interval_6h),
-                        12 to stringResource(R.string.subs_interval_12h),
-                        24 to stringResource(R.string.subs_interval_daily),
-                    ).forEach { (hours, label) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable {
-                                    interval = hours
-                                    Settings.autoUpdateIntervalHours = hours
-                                    UpdateWorker.reschedule(subsContext)
-                                }
-                                .padding(vertical = 6.dp),
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 15.sp,
-                                color = subsColors.text,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (interval == hours) {
-                                Text(
-                                    text = "✓",
-                                    color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        }
-                    }
-                }
+            val activeId by subsViewModel.activeSubscriptionId.collectAsState()
+            val intervalLabel = when (Settings.autoUpdateIntervalHours) {
+                1 -> stringResource(R.string.subs_interval_hourly)
+                12 -> stringResource(R.string.subs_interval_12h)
+                24 -> stringResource(R.string.subs_interval_daily)
+                else -> stringResource(R.string.subs_interval_6h)
             }
+            val summary = buildString {
+                if (mixEnabled) {
+                    append("Mix · ")
+                    append(stringResource(R.string.subs_mix_checked_count, mixIds.size, subscriptions.size))
+                } else {
+                    append(subscriptions.firstOrNull { it.id == activeId }?.name ?: "—")
+                }
+                append(" · ")
+                append(stringResource(R.string.subs_auto_update_title))
+                append(" ")
+                append(
+                    if (Settings.autoUpdateEnabled) intervalLabel
+                    else stringResource(R.string.dash_scope_off),
+                )
+            }
+            PrefNavRow(
+                title = stringResource(R.string.subs_settings_title),
+                desc = summary,
+                onClick = { onOpen(SettingsSubPage.SubscriptionSettings) },
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -338,6 +287,117 @@ fun SettingsPage(
     }
     }
 } // ScrollTopChrome
+
+
+/**
+ * 订阅设置二级页（0.7.1）：原设置页一级平铺的配置模式 / 合并订阅 /
+ * 自动更新整块下沉至此，按分组标准三组排卡；顶栏（居中标题 +
+ * 返回玻璃钮 + 渐进模糊）由 MainActivity SubPageContainer 统一给，
+ * 本页只排内容，顶部避让由容器统一加。
+ */
+@Composable
+fun SubscriptionSettingsPage() {
+    val subsViewModel: AppViewModel = viewModel()
+    val subsContext = androidx.compose.ui.platform.LocalContext.current
+    val subsColors = LocalInterstellarColors.current
+    val subscriptions by subsViewModel.subscriptions.collectAsState()
+    val mixEnabled by subsViewModel.mixEnabled.collectAsState()
+    val mixIds by subsViewModel.mixSubscriptionIds.collectAsState()
+    val useRawConfig by subsViewModel.useRawConfig.collectAsState()
+    var autoUpdate by remember { mutableStateOf(Settings.autoUpdateEnabled) }
+    var interval by remember { mutableStateOf(Settings.autoUpdateIntervalHours) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        Spacer(Modifier.height(10.dp))
+        PrefSectionLabel(stringResource(R.string.subs_config_mode_section))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            MxToggleRow(
+                title = stringResource(R.string.subs_use_raw_config_title),
+                subtitle = when {
+                    useRawConfig -> stringResource(R.string.subs_use_raw_config_on)
+                    else -> stringResource(R.string.subs_use_raw_config_off)
+                },
+                help = stringResource(R.string.subs_use_raw_config_footer),
+                checked = useRawConfig,
+                onChange = { subsViewModel.setUseRawConfig(it) },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        PrefSectionLabel(stringResource(R.string.subs_mix_section))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            MxToggleRow(
+                title = stringResource(R.string.subs_mix_title),
+                subtitle = when {
+                    useRawConfig -> stringResource(R.string.subs_mix_unavailable)
+                    mixEnabled -> stringResource(R.string.subs_mix_checked_count, mixIds.size, subscriptions.size)
+                    else -> null
+                },
+                help = stringResource(R.string.subs_mix_footer),
+                checked = mixEnabled,
+                enabled = !useRawConfig,
+                onChange = { subsViewModel.setMixEnabled(it) },
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        PrefSectionLabel(stringResource(R.string.subs_auto_update_section))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            MxToggleRow(
+                title = stringResource(R.string.subs_auto_update_title),
+                help = stringResource(R.string.subs_auto_update_footer),
+                checked = autoUpdate,
+                onChange = {
+                    autoUpdate = it
+                    Settings.autoUpdateEnabled = it
+                    UpdateWorker.reschedule(subsContext)
+                },
+            )
+            if (autoUpdate) {
+                // 档位型数值竖排勾选行（§4.3），不用横排分段条
+                Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                    listOf(
+                        1 to stringResource(R.string.subs_interval_hourly),
+                        6 to stringResource(R.string.subs_interval_6h),
+                        12 to stringResource(R.string.subs_interval_12h),
+                        24 to stringResource(R.string.subs_interval_daily),
+                    ).forEach { (hours, label) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    interval = hours
+                                    Settings.autoUpdateIntervalHours = hours
+                                    UpdateWorker.reschedule(subsContext)
+                                }
+                                .padding(vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 15.sp,
+                                color = subsColors.text,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (interval == hours) {
+                                Text(
+                                    text = "✓",
+                                    color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        DockScrollBottomSpacer()
+    }
+}
 
 /** 外观二级页：主题色与语言（主题模式留一级页常用区）。 */
 @Composable

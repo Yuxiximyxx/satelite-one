@@ -9,6 +9,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -143,8 +149,11 @@ fun MxToggleRow(
 }
 
 /**
- * 标题右侧小问号：点按后用 miuix [MxDialog] 显示说明原文。
- * 视觉圆标约 18.dp，点击区域 36.dp，避免挡住右侧开关。
+ * 标题右侧小问号（规范 §5，2026-12-13 小乐定）：点按后原地浮出
+ * 说明弹窗。视觉圆标约 18.dp、触控区 40.dp，避免挡住右侧开关。
+ * 弹窗左对齐标题+正文、四周悬浮不贴底、无「知道了」按钮，
+ * 点弹窗外 / 返回关闭；独立 Dialog 窗口采不到宿主画面，走
+ * §6.2 非采样磨砂（表面色 + 高光描边 + 投影），不冒充液态玻璃。
  */
 @Composable
 fun MxHelpIcon(
@@ -158,7 +167,7 @@ fun MxHelpIcon(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(36.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .semantics { contentDescription = cd }
             .clickable { show = true },
@@ -177,20 +186,54 @@ fun MxHelpIcon(
             )
         }
     }
-    MxDialog(
-        show = show,
-        onDismissRequest = { show = false },
-        title = title ?: stringResource(R.string.help_dialog_title),
-        summary = text,
-    ) {
-        // 标准对话框钮行（§7.3）：旧版是右对齐裸文字「知道了」，触控约 35dp
-        MxDialogActions {
-            MxButton(
-                text = stringResource(R.string.help_got_it),
-                style = MxButtonStyle.Primary,
-                modifier = Modifier.weight(1f),
-                onClick = { show = false },
-            )
+    if (show) {
+        Dialog(
+            onDismissRequest = { show = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            val shape = RoundedCornerShape(16.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 12.dp,
+                            shape = shape,
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.22f),
+                            spotColor = Color.Black.copy(alpha = 0.22f),
+                        )
+                        .clip(shape)
+                        .background(scheme.surfaceContainer)
+                        .border(
+                            1.dp,
+                            com.interstellar.proxy.ui.components.glass.glassOutlineColor(),
+                            shape,
+                        )
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                ) {
+                    Text(
+                        text = title ?: stringResource(R.string.help_dialog_title),
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = scheme.onSurface,
+                    )
+                    Text(
+                        text = text,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = scheme.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                    )
+                }
+            }
         }
     }
 }
