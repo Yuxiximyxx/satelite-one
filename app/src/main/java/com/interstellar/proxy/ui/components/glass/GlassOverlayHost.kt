@@ -1,0 +1,206 @@
+package com.interstellar.proxy.ui.components.glass
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.LayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * 弹窗宿主（规范 §5 弹窗玻璃材质，0.8.1 改）：全部对话框 /
+ * 底部弹窗 / ?说明弹窗不再走独立 Dialog 窗口（窗口采不到宿主
+ * 画面，只能实色灰，0.8.0 反例），改由 AppRoot 宿主层原地浮出
+ * 渲染——与悬浮底栏同级、位于内容录制子树之外，面板走真液态
+ * 玻璃 [liquidGlass] 采样背后内容层（魔方 GlassConfirmDialog
+ * 同款口径）。采样源只含内容层，不含底栏等玻璃层，防自引用。
+ *
+ * 调用点（MxDialog / MxBottomSheet / MxHelpIcon）通过
+ * [RegisterGlassOverlay] 把面板内容登记进来；内容 lambda 在宿主
+ * 组合里执行，捕获的页面状态照常驱动重组。多个弹窗按登记顺序
+ * 叠放（后登记者在上），各自带压暗幕，点幕 / 返回关最上层。
+ */
+enum class GlassOverlayKind { Dialog, BottomSheet }
+
+class GlassOverlayEntry(
+    val id: Long,
+    val kind: GlassOverlayKind,
+) {
+    var onDismiss by mutableStateOf<() -> Unit>({})
+    var content by mutableStateOf<@Composable () -> Unit>({})
+}
+
+class GlassOverlayState {
+    val entries = mutableStateListOf<GlassOverlayEntry>()
+    private val nextId = AtomicLong(1L)
+
+    fun register(kind: GlassOverlayKind): GlassOverlayEntry {
+        val entry = GlassOverlayEntry(nextId.getAndIncrement(), kind)
+        entries += entry
+        return entry
+    }
+
+    fun unregister(entry: GlassOverlayEntry) {
+        entries.remove(entry)
+    }
+}
+
+val LocalGlassOverlayState = compositionLocalOf<GlassOverlayState?> { null }
+
+/**
+ * 登记一个宿主弹窗。[show] 为 false 时不登记；无宿主供给时
+ * （理论上不会发生，全部页面都在 AppRoot 内）不渲染，避免
+ * 回退到实色 Dialog 冒充玻璃。
+ */
+@Composable
+fun RegisterGlassOverlay(
+    show: Boolean,
+    kind: GlassOverlayKind,
+    onDismissRequest: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val state = LocalGlassOverlayState.current ?: return
+    if (!show) return
+    val entry = remember(state, kind) { state.register(kind) }
+    SideEffect {
+        entry.onDismiss = onDismissRequest
+        entry.content = content
+    }
+    DisposableEffect(state, entry) {
+        onDispose { state.unregister(entry) }
+    }
+}
+
+/**
+ * 宿主渲染层：AppRoot 最外层、录制子树之外调用。[backdrop]
+ * 为内容层录制供给；为 null 时面板回退实色（仅降级兜底，
+ * 正常路径恒有供给）。
+ */
+@Composable
+fun GlassOverlayHost(
+    state: GlassOverlayState,
+    backdrop: LayerBackdrop?,
+    modifier: Modifier = Modifier,
+) {
+    if (state.entries.isEmpty()) return
+    val top = state.entries.last()
+    BackHandler { top.onDismiss() }
+    Box(modifier = modifier.fillMaxSize()) {
+        state.entries.forEach { entry ->
+            key(entry.id) {
+                GlassOverlayPanel(entry, backdrop)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlassOverlayPanel(
+    entry: GlassOverlayEntry,
+    backdrop: LayerBackdrop?,
+) {
+    val scheme = MiuixTheme.colorScheme
+    val navBottom = WindowInsets.navigationBars
+        .asPaddingValues().calculateBottomPadding()
+    // 进场淡入 + 微缩放（减弱动态只淡入，§6.9）；退场随登记
+    // 移除即消失，不做退场动画，避免内容 lambda 失效后空转。
+    val progress = remember(entry.id) { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(entry.id) {
+        progress.animateTo(1f, tween(220))
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = progress.value },
+    ) {
+        // 压暗幕：点幕关闭；其下玻璃层（底栏/胶囊）被压暗、
+        // 不参与采样（采样源只有内容层）
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.36f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = entry.onDismiss,
+                ),
+        )
+        val panelModifier = when (entry.kind) {
+            GlassOverlayKind.Dialog -> Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = 24.dp, vertical = 24.dp)
+            GlassOverlayKind.BottomSheet -> Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .imePadding()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 24.dp,
+                    // 抬出悬浮底栏：导航 inset + 栏高68 + 距底16 + 间隙16
+                    bottom = navBottom + 100.dp,
+                )
+        }
+        Box(
+            modifier = panelModifier
+                .graphicsLayer {
+                    if (!GlassDegrade.reduceMotion) {
+                        val scale = 0.92f + 0.08f * progress.value
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                }
+                .shadow(
+                    elevation = 12.dp,
+                    shape = shape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.22f),
+                    spotColor = Color.Black.copy(alpha = 0.22f),
+                )
+                .then(
+                    if (backdrop != null) {
+                        Modifier.liquidGlass(backdrop, shape, liquidGlassTint())
+                    } else {
+                        Modifier.background(scheme.surfaceContainer, shape)
+                    },
+                )
+                .clip(shape)
+                .border(1.dp, glassOutlineColor(), shape),
+        ) {
+            entry.content()
+        }
+    }
+}

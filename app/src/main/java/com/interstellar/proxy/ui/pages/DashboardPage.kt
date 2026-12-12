@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -376,13 +378,17 @@ fun DashboardPage(
                 // 摘要：mihomo 走 mihomoConnectionCount、其余走活跃连接数）、
                 // 右运行时长（TickingElapsed，未运行显示 —，原「核心」半幅
                 // 卡的时长迁此）。大数字 + 小灰标签，等宽、间隙 12。
+                // 等高对齐（0.8.1 真机反馈）：IntrinsicSize.Max 取齐
+                // 两卡高度，数字/标签基线一致（左卡标签带 › 曾更高）
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                 ) {
                     NumberCard(
                         label = stringResource(R.string.dash_stat_connections),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                         onClick = { onOpenSubPage(SettingsSubPage.Connections) },
                     ) {
                         Text(
@@ -396,7 +402,7 @@ fun DashboardPage(
                     }
                     NumberCard(
                         label = stringResource(R.string.dash_stat_runtime),
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         if (running && connectedAt > 0L) {
                             TickingElapsed(connectedAt) { elapsed ->
@@ -840,7 +846,10 @@ private fun NumberCard(
     ) {
         content()
         Spacer(Modifier.height(4.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.height(20.dp),
+        ) {
             Text(
                 label,
                 color = colors.textTertiary,

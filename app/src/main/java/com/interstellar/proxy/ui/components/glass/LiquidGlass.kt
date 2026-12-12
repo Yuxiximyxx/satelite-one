@@ -50,6 +50,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.lerp
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -66,6 +72,53 @@ import kotlin.math.tanh
  * drawBackdrop（0.5.15 MagicOS 自引用闪退）。此处走规范 §6.2 **非采样玻璃质感**。
  */
 val LocalLayerBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+
+/**
+ * LIQUID 档叠纱（与魔方 GlassUi.liquidGlassTint 同值：深 #121212
+ * α0.32 / 浅 #FAFAFA α0.32）。弹窗面板面积大，叠纱比底栏外壳
+ * （α0.48）薄一档，背后内容透出更明显。
+ */
+@Composable
+fun liquidGlassTint(): Color {
+    val dark = MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f
+    return if (dark) {
+        Color(0xFF121212).copy(alpha = 0.32f)
+    } else {
+        Color(0xFFFAFAFA).copy(alpha = 0.32f)
+    }
+}
+
+/**
+ * 真液态玻璃效果链（规范 §5 弹窗材质 / §6.1，与魔方 GlassUi.
+ * liquidGlass 逐参数一致）：采样 [backdrop] 背后内容，饱和 1.5 +
+ * 模糊 8dp + 透镜折射 24/24 带色散 + 高光 0.85（省电关色散、
+ * 高光降 0.45，§6.9）。只能用在录制子树**之外**的宿主浮层
+ * （底栏 / 弹窗宿主），录制子树内自引用会闪退（0.5.15 实证）。
+ * [tint] 画在采样纹理之上、内容之下。
+ */
+fun Modifier.liquidGlass(
+    backdrop: LayerBackdrop,
+    shape: Shape,
+    tint: Color,
+): Modifier {
+    val powerSave = GlassDegrade.powerSave
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            colorControls(saturation = 1.5f)
+            blur(8.dp.toPx())
+            lens(
+                refractionHeight = min(24.dp.toPx(), size.minDimension / 2f),
+                refractionAmount = min(24.dp.toPx(), size.minDimension),
+                chromaticAberration = !powerSave,
+            )
+        },
+        highlight = { Highlight(alpha = if (powerSave) 0.45f else 0.85f) },
+        shadow = { null },
+        onDrawSurface = { drawRect(tint) },
+    )
+}
 
 /**
  * 拖拽形变状态：与 MagicCube GlassUi 的 DragDeformState 逐参数一致

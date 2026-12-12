@@ -111,6 +111,9 @@ import com.interstellar.proxy.ui.components.glass.LocalLayerBackdrop
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
 import com.interstellar.proxy.ui.components.glass.GlassDegrade
 import com.interstellar.proxy.ui.components.glass.GlassToastHost
+import com.interstellar.proxy.ui.components.glass.GlassOverlayHost
+import com.interstellar.proxy.ui.components.glass.GlassOverlayState
+import com.interstellar.proxy.ui.components.glass.LocalGlassOverlayState
 import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
 import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
@@ -334,13 +337,45 @@ fun AppRoot(
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 
+    // 内容层录制供给上提 AppRoot（0.8.1 弹窗玻璃）：录制子树只含
+    // 页面内容（tab 根 + 子页），悬浮底栏与弹窗宿主是录制层之外的
+    // 兄弟节点采样它——采样源不含任何玻璃层，防自引用。
+    val backdrop = rememberLayerBackdrop()
+    val overlayState = remember { GlassOverlayState() }
+    val tabs = com.interstellar.proxy.ui.pages.MainTab.entries
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = nav.tab.ordinal,
+    ) { tabs.size }
+    val pagerScope = androidx.compose.runtime.rememberCoroutineScope()
+    fun jumpTo(tab: com.interstellar.proxy.ui.pages.MainTab) {
+        if (nav.tab != tab) onNavChange(nav.copy(tab = tab, pages = emptyList()))
+        pagerScope.launch { pagerState.scrollToPage(tab.ordinal) }
+    }
+    // system back on a non-home tab returns Home first
+    androidx.activity.compose.BackHandler(
+        enabled = nav.pages.isEmpty() && pagerState.currentPage != 0,
+    ) {
+        jumpTo(com.interstellar.proxy.ui.pages.MainTab.Home)
+    }
+
     MxAppScaffold {
+    CompositionLocalProvider(
+        LocalLayerBackdrop provides backdrop,
+        LocalGlassOverlayState provides overlayState,
+    ) {
     // 最外层铺满页面底色到物理底边，底栏下不垫实色带（规格 §2.1 / 红线 5）
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg),
     ) {
+        // 录制层：页面内容全量录进 backdrop 供底栏/弹窗采样
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(colors.bg),
+        ) {
                 // push navigation: sub-pages slide in from the right
                 AnimatedContent(
                     targetState = nav.pages,
@@ -416,40 +451,14 @@ fun AppRoot(
                         // snap settle (iOS-style), gestures owned by the pager itself.
                         // A user swipe writes NO state at all (zero recomposition at
                         // settle); only programmatic jumps go through jumpTo.
-                        val tabs = com.interstellar.proxy.ui.pages.MainTab.entries
-                        val pagerState = androidx.compose.foundation.pager.rememberPagerState(
-                            initialPage = nav.tab.ordinal,
-                        ) { tabs.size }
-                        val scope = androidx.compose.runtime.rememberCoroutineScope()
-                        fun jumpTo(tab: com.interstellar.proxy.ui.pages.MainTab) {
-                            if (nav.tab != tab) onNavChange(nav.copy(tab = tab, pages = emptyList()))
-                            // direct switch, iOS TabBar style — no carousel ride
-                            scope.launch { pagerState.scrollToPage(tab.ordinal) }
-                        }
-                        // system back on a non-home tab returns Home first (derived from the pager)
-                        androidx.activity.compose.BackHandler(
-                            enabled = pagerState.currentPage != 0,
-                        ) {
-                            jumpTo(com.interstellar.proxy.ui.pages.MainTab.Home)
-                        }
                         val navBottomPadding = WindowInsets.navigationBars
                             .asPaddingValues()
                             .calculateBottomPadding()
                         val bottomInset = dockScrollBottomInset(navBottomPadding)
-                        val backdrop = rememberLayerBackdrop()
                         CompositionLocalProvider(
                             LocalDockBottomInset provides bottomInset,
-                            LocalLayerBackdrop provides backdrop,
                         ) {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            // 录制层：先铺页面底色再画内容；底栏是兄弟节点，绝不放进录制子树
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .zIndex(0f)
-                                    .layerBackdrop(backdrop)
-                                    .background(colors.bg),
-                            ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -488,29 +497,35 @@ fun AppRoot(
                                 }
                             }
                             }
-                            } // recorded content insets + recorded layer
-                            // 键盘弹起时底栏隐藏（§6.4/§6.10），不随 IME 上移
-                            val imeVisible = WindowInsets.ime
-                                .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-                            if (!imeVisible) FloatingGlassBar(
-                                backdrop = backdrop,
-                                items = listOf(
-                                    FloatingDockTab(Icons.Outlined.Home, Icons.Filled.Home, stringResource(R.string.main_tab_home)),
-                                    FloatingDockTab(Icons.Outlined.Hub, Icons.Filled.Hub, stringResource(R.string.main_tab_nodes)),
-                                    FloatingDockTab(Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions, stringResource(R.string.main_tab_subs)),
-                                    FloatingDockTab(Icons.Outlined.Settings, Icons.Filled.Settings, stringResource(R.string.main_tab_settings)),
-                                ),
-                                selectedIndex = pagerState.currentPage,
-                                onSelect = { i -> jumpTo(tabs[i]) },
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .zIndex(10f),
-                                glass = true,
-                            )
                         }
                         } // CompositionLocalProvider dock inset
                     }
                 }
+        } // 录制层结束：底栏与弹窗宿主在其外采样
+        // 悬浮底栏：录制层外兄弟节点；子页在场 / 键盘弹起时隐藏
+        val imeVisible = WindowInsets.ime
+            .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+        if (nav.pages.isEmpty() && !imeVisible) FloatingGlassBar(
+            backdrop = backdrop,
+            items = listOf(
+                FloatingDockTab(Icons.Outlined.Home, Icons.Filled.Home, stringResource(R.string.main_tab_home)),
+                FloatingDockTab(Icons.Outlined.Hub, Icons.Filled.Hub, stringResource(R.string.main_tab_nodes)),
+                FloatingDockTab(Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions, stringResource(R.string.main_tab_subs)),
+                FloatingDockTab(Icons.Outlined.Settings, Icons.Filled.Settings, stringResource(R.string.main_tab_settings)),
+            ),
+            selectedIndex = pagerState.currentPage,
+            onSelect = { i -> jumpTo(tabs[i]) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .zIndex(10f),
+            glass = true,
+        )
+        // 弹窗宿主：真液态玻璃采样内容层（§5），压在底栏之上
+        GlassOverlayHost(
+            state = overlayState,
+            backdrop = backdrop,
+            modifier = Modifier.zIndex(20f),
+        )
 
     val pendingImport = importCandidate
     MxDialog(
@@ -553,6 +568,7 @@ fun AppRoot(
         bottomPadding = toastNavBottom + if (nav.pages.isEmpty()) 96.dp else 16.dp,
         modifier = Modifier.align(Alignment.BottomCenter),
     )
+    }
     }
     }
 }

@@ -643,4 +643,5 @@
     <string name="dns_presets_title">常用公共 DNS 引导</string>
     <string name="dns_presets_hint">一键写入域名→IP 覆写（hosts），便于污染环境下解析 DoH 域名；不改 DNS 栈</string>
     <string name="settings_about_desc">版本 %1$s · 三内核代理客户端</string>
+    <string name="nodes_sub_panel_title">切换订阅</string>
 </resources>

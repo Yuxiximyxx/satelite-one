@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -397,6 +398,7 @@ fun NodesPage(viewModel: AppViewModel) {
     var nodeQuery by rememberSaveable { mutableStateOf("") }
     var onlyBadNodes by rememberSaveable { mutableStateOf(false) }
     var showTools by remember { mutableStateOf(false) }
+    var showSubPanel by remember { mutableStateOf(false) }
     var detailItem by remember { mutableStateOf<NodeEntry?>(null) }
     var detailPage by remember { mutableStateOf<TabPage?>(null) }
     // group tabs: live groups from the core (mihomo raw configs carry their
@@ -683,7 +685,8 @@ fun NodesPage(viewModel: AppViewModel) {
             // LocalDockBottomInset = 导航 inset + 112（栏高68+距底16
             // +呼吸28），底栏顶边在 inset-28 处；最低浮层视觉底边
             // 停在 inset-16 = 栏顶上方 12dp（与旧回顶钮同口径）。
-            // 自下而上：底栏 →12→ 出口迷你条(44) →12→ 分组胶囊行
+            // 自下而上两行（0.8.1 B 方案，三行占小半屏）：底栏 →12→
+            // 出口迷你条(40，左侧并入订阅切换) →12→ 分组胶囊行
             // (视觉36，组件含上下各6内边距共48) →12→ 回顶钮。
             // 未连接无迷你条 / 单分组无胶囊行时层叠收拢；
             // 详情 sheet / 工具弹窗在场只隐藏迷你条与胶囊行，
@@ -691,31 +694,21 @@ fun NodesPage(viewModel: AppViewModel) {
             val dockInset = LocalDockBottomInset.current
             val showMiniBar = status == Status.Started
             val showChips = pages.size > 1
-            // 订阅胶囊行（0.7.1）：多订阅时底部常驻切换，单订阅隐藏。
-            // 层叠自下：底栏 →12→ 出口迷你条 →12→ 分组胶囊 →12→
-            // 订阅胶囊 →12→ 回顶钮。订阅与分组分行不合并：来源与
-            // 分组是两层语义，合并一行分段会混淆选中态。
-            val showSubChips = subscriptions.size > 1
             val floatBase = (dockInset - 16.dp).coerceAtLeast(0.dp)
             val miniBarBottom = floatBase
             val chipsBottom = floatBase +
-                if (showMiniBar) (44 + 12 - 6).dp else (-6).dp
-            val subChipsBottom = chipsBottom +
-                if (showChips) (36 + 12).dp else 0.dp
+                if (showMiniBar) (40 + 12 - 6).dp else (-6).dp
             val backTopBottom = floatBase + when {
-                showSubChips -> ((if (showMiniBar) 44 + 12 else 0) +
-                    (if (showChips) 36 + 12 else 0) + 36 + 12).dp
-                showChips -> ((if (showMiniBar) 44 + 12 else 0) + 36 + 12).dp
-                showMiniBar -> (44 + 12).dp
+                showChips -> ((if (showMiniBar) 40 + 12 else 0) + 36 + 12).dp
+                showMiniBar -> (40 + 12).dp
                 else -> 0.dp
             }
             // 列表底部让位 = 最高常驻浮层视觉顶 + 12 呼吸
             val listBottomPadding = dockInset +
-                (if (showMiniBar) 40.dp else 0.dp) +
-                (if (showChips) 48.dp else 0.dp) +
-                (if (showSubChips) 48.dp else 0.dp) -
+                (if (showMiniBar) 36.dp else 0.dp) +
+                (if (showChips) 48.dp else 0.dp) -
                 // 无迷你条时胶囊行视觉底边低 16dp，让位同步扣回
-                (if (!showMiniBar && (showChips || showSubChips)) 16.dp else 0.dp)
+                (if (!showMiniBar && showChips) 16.dp else 0.dp)
             // 顶栏模糊外部驱动：当前页列表滚动量直供 ScrollTopChrome
             LaunchedEffect(pagerState.currentPage, gridView) {
                 snapshotFlow {
@@ -743,7 +736,7 @@ fun NodesPage(viewModel: AppViewModel) {
             // ime inset 收缩，胶囊/迷你条若不隐藏会被顶到键盘上方
             val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime
                 .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-            val floatingHidden = detailItem != null || showTools || imeVisible
+            val floatingHidden = detailItem != null || showTools || showSubPanel || imeVisible
 
             // 状态不设横幅:当前自动/智能/组选择一律用高亮表达 ——
             // 选中胶囊、当前节点卡片、组引用卡片、出口迷你条。
@@ -973,6 +966,17 @@ fun NodesPage(viewModel: AppViewModel) {
             // ── 当前出口迷你条（§6.1 第 7 项）：底栏上方 12dp ──
             if (showMiniBar && !floatingHidden) {
                 ExitMiniBar(
+                    subLabel = if (mixEnabled) {
+                        "Mix · ${subscriptions.count { it.id in mixIds }}/${subscriptions.size}"
+                    } else {
+                        subscriptions.firstOrNull { it.id == activeId }?.name
+                    },
+                    // 单订阅不显示箭头、不可点（无可切换项）
+                    onSubClick = if (subscriptions.size > 1) {
+                        { showSubPanel = true }
+                    } else {
+                        null
+                    },
                     name = exitEntryPage?.first?.let { entry ->
                         if (isGroupItem(entry)) localizedGroupName(entry.label) else entry.label
                     } ?: exitTag?.let { localizedGroupName(it) }
@@ -1008,38 +1012,6 @@ fun NodesPage(viewModel: AppViewModel) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = chipsBottom),
-                )
-            }
-
-            // ── 订阅胶囊行（0.7.1）：分组胶囊上方 12dp 常驻；
-            // Mix 模式多选勾选、普通模式单选激活，选中跟随当前订阅 ──
-            if (showSubChips && !floatingHidden) {
-                val subSelectedIndices = if (mixEnabled) {
-                    subscriptions.indices
-                        .filter { subscriptions[it].id in mixIds }
-                        .toSet()
-                } else {
-                    subscriptions.indices
-                        .filter { subscriptions[it].id == activeId }
-                        .toSet()
-                }
-                FloatingFilterChips(
-                    labels = subscriptions.map { it.name },
-                    selectedIndex = subSelectedIndices.firstOrNull() ?: 0,
-                    selectedIndices = subSelectedIndices,
-                    onSelect = { idx ->
-                        val sub = subscriptions.getOrNull(idx)
-                        if (sub != null) {
-                            if (mixEnabled) {
-                                viewModel.toggleMixSubscription(sub.id)
-                            } else {
-                                viewModel.activateSubscription(sub.id)
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = subChipsBottom),
                 )
             }
 
@@ -1184,6 +1156,56 @@ fun NodesPage(viewModel: AppViewModel) {
                 }
             }
 
+            // 订阅选择面板（0.8.1 B 方案）：迷你条左侧订阅区点开，
+            // 玻璃底单（§5 新材质）；Mix 多选勾选不关面板，
+            // 普通单选激活后关面板。选中态跟随当前订阅。
+            MxBottomSheet(
+                show = showSubPanel,
+                onDismissRequest = { showSubPanel = false },
+                title = stringResource(R.string.nodes_sub_panel_title),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    subscriptions.forEach { sub ->
+                        val selected = if (mixEnabled) sub.id in mixIds
+                        else sub.id == activeId
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .clickable {
+                                    if (mixEnabled) {
+                                        viewModel.toggleMixSubscription(sub.id)
+                                    } else {
+                                        viewModel.activateSubscription(sub.id)
+                                        showSubPanel = false
+                                    }
+                                }
+                                .padding(horizontal = 4.dp),
+                        ) {
+                            Text(
+                                sub.name,
+                                color = LocalInterstellarColors.current.text,
+                                fontSize = 16.sp,
+                                fontWeight = if (selected) FontWeight.Medium
+                                else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (selected) {
+                                Text(
+                                    "✓",
+                                    color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             detailItem?.let { item ->
                 NodeDetailSheet(
                     item = item,
@@ -1322,12 +1344,15 @@ private fun NodeSearchRow(
 }
 
 /**
- * 当前出口悬浮迷你条（§6.1 第 7 项）：全圆角玻璃、高 44dp，
- * 状态点 + 出口节点名 + 出口 IP + 延迟；点开当前节点详情
- * （条目解析不到时 onClick 为 null，不响应也不形变）。
+ * 当前出口悬浮迷你条（§6.1 第 7 项，0.8.1 B 方案）：全圆角
+ * 玻璃、高 40dp。左侧订阅区（当前订阅名 / Mix 摘要 + 小箭头，
+ * 点开订阅选择面板；单订阅无箭头不可点）与右侧出口区（状态点
+ * + 出口节点名 + IP + 延迟，点开详情）热区分离，中间竖分隔线。
  */
 @Composable
 private fun ExitMiniBar(
+    subLabel: String?,
+    onSubClick: (() -> Unit)?,
     name: String,
     ip: String?,
     delay: Int,
@@ -1339,44 +1364,97 @@ private fun ExitMiniBar(
     LiquidGlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .height(44.dp),
+            .height(40.dp),
         shape = RoundedCornerShape(50),
-        onClick = onClick,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxSize(),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(colors.success),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                name,
-                color = colors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (ip != null) {
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    ip,
-                    color = colors.textTertiary,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
+            if (subLabel != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .then(
+                            if (onSubClick != null) {
+                                Modifier.clickable { onSubClick() }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .padding(start = 16.dp, end = 10.dp),
+                ) {
+                    Text(
+                        subLabel,
+                        color = colors.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 110.dp),
+                    )
+                    if (onSubClick != null) {
+                        Text(
+                            "⌄",
+                            color = colors.textTertiary,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(start = 3.dp),
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(18.dp)
+                        .background(
+                            com.interstellar.proxy.ui.components.glass.glassOutlineColor(),
+                        ),
                 )
             }
-            Spacer(Modifier.width(10.dp))
-            DelayBadge(delay, tested = tested)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(
+                        if (onClick != null) {
+                            Modifier.clickable { onClick() }
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .padding(start = 12.dp, end = 16.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(colors.success),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    name,
+                    color = colors.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (ip != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        ip,
+                        color = colors.textTertiary,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                DelayBadge(delay, tested = tested)
+            }
         }
     }
 }
