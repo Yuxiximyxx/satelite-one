@@ -738,7 +738,11 @@ fun NodesPage(viewModel: AppViewModel) {
                     }
                 }.collect { nodesScrollPx.floatValue = it }
             }
-            val floatingHidden = detailItem != null || showTools
+            // 键盘弹起时悬浮层一律隐藏（§6.10 弹窗同理）：内容区带
+            // ime inset 收缩，胶囊/迷你条若不隐藏会被顶到键盘上方
+            val imeVisible = androidx.compose.foundation.layout.WindowInsets.ime
+                .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+            val floatingHidden = detailItem != null || showTools || imeVisible
 
             // 状态不设横幅:当前自动/智能/组选择一律用高亮表达 ——
             // 选中胶囊、当前节点卡片、组引用卡片、出口迷你条。
@@ -1047,7 +1051,7 @@ fun NodesPage(viewModel: AppViewModel) {
                 (listStates[currentPage.tag]?.firstVisibleItemIndex ?: 0) > 13
             }
             BackToTopButton(
-                visible = backTopVisible,
+                visible = backTopVisible && !floatingHidden,
                 onClick = {
                     scope.launch {
                         if (gridView) {
@@ -1226,10 +1230,10 @@ private fun NodeSearchRow(
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
+            textStyle = TextStyle(color = colors.text, fontSize = 15.sp),
             modifier = Modifier
                 .weight(1f)
-                .height(40.dp)
+                .height(48.dp)
                 .clip(searchShape)
                 .background(
                     if (MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f) {
@@ -1253,7 +1257,7 @@ private fun NodeSearchRow(
                         Text(
                             stringResource(R.string.nodes_search_hint),
                             color = colors.textTertiary,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1265,7 +1269,7 @@ private fun NodeSearchRow(
         Spacer(Modifier.width(8.dp))
         if (testActive) {
             LiquidGlassSurface(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(44.dp),
                 shape = CircleShape,
             ) {
                 SpinnerArc(
@@ -1278,8 +1282,8 @@ private fun NodeSearchRow(
                 icon = Icons.Filled.Speed,
                 contentDescription = stringResource(R.string.nodes_url_test),
                 onClick = onTest,
-                size = 40.dp,
-                iconSize = 20.dp,
+                size = 44.dp,
+                iconSize = 22.dp,
             )
         }
         Spacer(Modifier.width(8.dp))
@@ -1288,8 +1292,8 @@ private fun NodeSearchRow(
                 icon = Icons.Filled.Tune,
                 contentDescription = stringResource(R.string.nodes_tools_title),
                 onClick = onOpenTools,
-                size = 40.dp,
-                iconSize = 20.dp,
+                size = 44.dp,
+                iconSize = 22.dp,
             )
             if (toolsActive) {
                 Box(

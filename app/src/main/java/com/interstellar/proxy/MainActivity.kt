@@ -489,7 +489,10 @@ fun AppRoot(
                             }
                             }
                             } // recorded content insets + recorded layer
-                            FloatingGlassBar(
+                            // 键盘弹起时底栏隐藏（§6.4/§6.10），不随 IME 上移
+                            val imeVisible = WindowInsets.ime
+                                .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+                            if (!imeVisible) FloatingGlassBar(
                                 backdrop = backdrop,
                                 items = listOf(
                                     FloatingDockTab(Icons.Outlined.Home, Icons.Filled.Home, stringResource(R.string.main_tab_home)),
