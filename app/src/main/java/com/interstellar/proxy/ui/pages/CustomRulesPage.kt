@@ -1,6 +1,8 @@
 package com.interstellar.proxy.ui.pages
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.interstellar.proxy.ui.components.glass.BackToTopForLazy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,7 +141,9 @@ fun CustomRulesPage(viewModel: AppViewModel) {
                 )
             }
         } else {
-            LazyColumn(modifier = Modifier.weight(1f)) {
+            val ruleListState = rememberLazyListState()
+            Box(modifier = Modifier.weight(1f)) {
+            LazyColumn(state = ruleListState, modifier = Modifier.fillMaxSize()) {
                 items(rules, key = { it.id }) { rule ->
                     SimpleRuleRow(
                         rule = rule,
@@ -151,6 +155,12 @@ fun CustomRulesPage(viewModel: AppViewModel) {
                     )
                 }
                 item { Spacer(Modifier.height(24.dp)) }
+            }
+            BackToTopForLazy(
+                state = ruleListState,
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .padding(bottom = 16.dp),
+            )
             }
         }
 

@@ -144,7 +144,6 @@ fun DashboardPage(
         ScrollTopChrome(
             topBar = {
                 MxTopBar(
-                    kicker = stringResource(R.string.app_tagline).uppercase(),
                     title = stringResource(R.string.app_name),
                     modifier = Modifier.padding(horizontal = 16.dp),
                     trailing = {

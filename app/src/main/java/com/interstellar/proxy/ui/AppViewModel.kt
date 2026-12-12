@@ -1966,7 +1966,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyLocalBackup(payload: com.interstellar.proxy.data.SettingsBackup.Payload) {
-        Settings.themeMode = payload.themeMode
+        // 外观跟随系统（0.6.0），备份里的 themeMode 忽略
         Settings.accentId = payload.accentId
         Settings.heroStyle = payload.heroStyle
         Settings.appLanguage = payload.appLanguage

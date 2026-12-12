@@ -1,6 +1,10 @@
 package com.interstellar.proxy.ui.pages
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.luminance
+import com.interstellar.proxy.ui.components.glass.GlassDegrade
+import com.interstellar.proxy.ui.components.glass.BackToTopButton
+import com.interstellar.proxy.ui.components.glass.GlassToast
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -467,7 +471,6 @@ fun NodesPage(viewModel: AppViewModel) {
     ScrollTopChrome(
         topBar = {
             MxTopBar(
-                kicker = "NODES",
                 title = stringResource(R.string.nodes_title),
                 titleNote = subNote,
                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -600,7 +603,8 @@ fun NodesPage(viewModel: AppViewModel) {
                     .padding(bottom = 8.dp),
             ) {
                 // 填充圆角搜索条:与分组卡 / 下方芯片同系,避免 MxTextField 厚描边
-                val searchShape = RoundedCornerShape(MxInnerRadius)
+                // 悬浮搜索胶囊口径（§6.1 第 12 项）：全圆角磨砂玻璃 + 细描边
+                val searchShape = RoundedCornerShape(50)
                 BasicTextField(
                     value = nodeQuery,
                     onValueChange = { nodeQuery = it },
@@ -610,8 +614,19 @@ fun NodesPage(viewModel: AppViewModel) {
                         .weight(1f)
                         .height(40.dp)
                         .clip(searchShape)
-                        .background(MiuixTheme.colorScheme.surfaceContainer)
-                        .padding(horizontal = 12.dp),
+                        .background(
+                            if (MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f) {
+                                androidx.compose.ui.graphics.Color(0xFF2A2A2C).copy(alpha = 0.78f)
+                            } else {
+                                androidx.compose.ui.graphics.Color(0xFFF2F2F7).copy(alpha = 0.82f)
+                            },
+                        )
+                        .border(
+                            1.dp,
+                            com.interstellar.proxy.ui.components.glass.glassOutlineColor(),
+                            searchShape,
+                        )
+                        .padding(horizontal = 14.dp),
                     decorationBox = { inner ->
                         Box(
                             contentAlignment = Alignment.CenterStart,
@@ -827,12 +842,15 @@ fun NodesPage(viewModel: AppViewModel) {
             }
 
             // ── 分组分页:左右横滑切组,竖滚是当前组列表 ──
-            HorizontalPager(
-                state = pagerState,
-                beyondViewportPageCount = 1,
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
+            ) {
+            HorizontalPager(
+                state = pagerState,
+                beyondViewportPageCount = 1,
+                modifier = Modifier.fillMaxSize(),
             ) { pageIdx ->
                 val page = pages[pageIdx]
                 val computed = computedByTag[page.tag]
@@ -941,6 +959,34 @@ fun NodesPage(viewModel: AppViewModel) {
                     }
                 }
             }
+
+            // 回到顶部（§6.1 第 10 项）：当前组列表滚深后右下浮现，
+            // 停在悬浮底栏上方（底栏留白 - 16dp ≈ 栏顶 + 12dp）。
+            val backTopVisible = if (gridView) {
+                (gridStates[currentPage.tag]?.firstVisibleItemIndex ?: 0) > 24
+            } else {
+                (listStates[currentPage.tag]?.firstVisibleItemIndex ?: 0) > 12
+            }
+            BackToTopButton(
+                visible = backTopVisible,
+                onClick = {
+                    scope.launch {
+                        if (gridView) {
+                            val st = gridStates[currentPage.tag]
+                            if (GlassDegrade.reduceMotion) st?.scrollToItem(0)
+                            else st?.animateScrollToItem(0)
+                        } else {
+                            val st = listStates[currentPage.tag]
+                            if (GlassDegrade.reduceMotion) st?.scrollToItem(0)
+                            else st?.animateScrollToItem(0)
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = LocalDockBottomInset.current - 16.dp),
+            )
+            } // pager Box
 
             detailItem?.let { item ->
                 NodeDetailSheet(
@@ -1282,11 +1328,7 @@ private fun NodeDetailSheet(
                         val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                             as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("share", share))
-                        android.widget.Toast.makeText(
-                            context,
-                            context.getString(R.string.nodes_share_copied),
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        GlassToast.show(context.getString(R.string.nodes_share_copied))
                     },
                 )
                 Spacer(Modifier.height(8.dp))
@@ -1435,27 +1477,32 @@ private fun GroupCapsuleRow(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
+                    .height(36.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
                         if (selected) {
-                            colors.primaryMuted
+                            MiuixTheme.colorScheme.primary
                         } else {
                             MiuixTheme.colorScheme.surfaceContainer
                         },
                     )
                     .border(
                         1.dp,
-                        if (selected) colors.primaryBorder else colors.border,
+                        if (selected) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            com.interstellar.proxy.ui.components.glass.glassOutlineColor()
+                        },
                         RoundedCornerShape(50),
                     )
                     .clickable { onSelect(idx) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp),
             ) {
                 Text(
                     // functional group tag — localize for display only
                     localizedGroupName(page.tag),
-                    color = if (selected) colors.primary else colors.textSecondary,
-                    fontSize = 13.sp,
+                    color = if (selected) androidx.compose.ui.graphics.Color.White else colors.textSecondary,
+                    fontSize = 14.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                 )
@@ -1463,7 +1510,7 @@ private fun GroupCapsuleRow(
                     Spacer(Modifier.width(5.dp))
                     Text(
                         "⚡",
-                        color = if (selected) colors.primary else colors.textTertiary,
+                        color = if (selected) androidx.compose.ui.graphics.Color.White else colors.textTertiary,
                         fontSize = 11.sp,
                     )
                 }

@@ -1,6 +1,17 @@
 package com.interstellar.proxy.ui.pages
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import com.interstellar.proxy.ui.components.glass.LiquidGlassSurface
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableStateMapOf
+import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
+import com.interstellar.proxy.ui.components.glass.GlassDegrade
+import com.interstellar.proxy.ui.components.glass.FloatingFilterChips
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -50,7 +61,6 @@ import com.interstellar.proxy.data.SettingsBackup
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
-import android.widget.Toast
 import com.interstellar.proxy.R
 import com.interstellar.proxy.data.CustomRulesStore
 import com.interstellar.proxy.data.DnsOverridesStore
@@ -130,23 +140,16 @@ fun SettingsPage(
     onProxyChanged: () -> Unit = {},
     onSplitRulesEnabled: (Boolean) -> Unit = {},
 ) {
-    var themeMode by remember { mutableStateOf(Settings.themeMode) }
-
-    fun normalizedTheme(): String = when (themeMode) {
-        "aerospace" -> "dark"
-        "day" -> "light"
-        else -> themeMode
-    }
 
     ScrollTopChrome(
         topBar = {
             MxTopBar(
-                kicker = "PREFERENCES",
                 title = stringResource(R.string.settings_title),
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         },
     ) { contentMod ->
+    var showSettingsSearch by remember { mutableStateOf(false) }
     Column(
         modifier = contentMod
             .verticalScroll(rememberScrollState())
@@ -155,25 +158,30 @@ fun SettingsPage(
         // 给固定顶栏留空，内容可从栏下滚过
         Spacer(Modifier.height(topChromeClearance()))
 
-        // ---- 常用：主题与开机后自动连接直接在一级页操作 ----
-        PrefSectionLabel(stringResource(R.string.settings_section_frequent))
+        // 悬浮搜索胶囊（§6.1 第 12 项）：点开设置搜索面板（常用置顶 §6.10）
+        LiquidGlassSurface(
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            shape = RoundedCornerShape(50),
+            onClick = { showSettingsSearch = true },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_search_hint),
+                    color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 14.sp,
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+
+        // 分组标准（§4）：按场景分、组名名词短语、关于收尾；
+        // 「常用/分类/高级」兜底组解散（0.6.0）。
+        // ---- 连接 ----
+        PrefSectionLabel(stringResource(R.string.settings_group_connection))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefSegRow(
-                title = stringResource(R.string.settings_theme_title),
-                help = stringResource(R.string.settings_theme_desc),
-                items = listOf(
-                    stringResource(R.string.settings_theme_system),
-                    stringResource(R.string.settings_theme_light),
-                    stringResource(R.string.settings_theme_dark),
-                ),
-                selected = listOf("system", "light", "dark").indexOf(normalizedTheme()),
-                onSelect = { index ->
-                    val mode = listOf("system", "light", "dark")[index]
-                    themeMode = mode
-                    Settings.themeMode = mode
-                    onThemeChanged?.invoke()
-                },
-            )
             var startOnBoot by remember { mutableStateOf(Settings.startOnBoot) }
             PrefToggleRow(
                 title = stringResource(R.string.settings_start_on_boot_title),
@@ -183,19 +191,6 @@ fun SettingsPage(
                     startOnBoot = it
                     Settings.startOnBoot = it
                 },
-            )
-        }
-
-        Spacer(Modifier.height(16.dp))
-
-        // ---- 分类入口（带当前值摘要）----
-        PrefSectionLabel(stringResource(R.string.settings_section_categories))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefNavRow(
-                title = stringResource(R.string.settings_section_appearance),
-                value = Accents.presets.firstOrNull { it.id == Accents.selectedId }
-                    ?.let { stringResource(it.labelRes) },
-                onClick = { onOpen(SettingsSubPage.Appearance) },
             )
             PrefNavRow(
                 title = stringResource(R.string.settings_cat_connection_core),
@@ -208,6 +203,26 @@ fun SettingsPage(
                 },
                 onClick = { onOpen(SettingsSubPage.ConnectionCore) },
             )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ---- 外观与语言（深浅色跟随系统，只留主题色与语言）----
+        PrefSectionLabel(stringResource(R.string.settings_group_appearance_language))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefNavRow(
+                title = stringResource(R.string.settings_section_appearance),
+                value = Accents.presets.firstOrNull { it.id == Accents.selectedId }
+                    ?.let { stringResource(it.labelRes) },
+                onClick = { onOpen(SettingsSubPage.Appearance) },
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ---- 数据与安全 ----
+        PrefSectionLabel(stringResource(R.string.settings_group_data_security))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_cat_data_backup),
                 value = if (Settings.webdavUrl.isBlank()) {
@@ -224,10 +239,24 @@ fun SettingsPage(
                 ),
                 onClick = { onOpen(SettingsSubPage.SecurityLock) },
             )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ---- 通知与诊断（原「高级」按场景改名下沉）----
+        PrefSectionLabel(stringResource(R.string.settings_group_notifications))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_cat_advanced),
                 onClick = { onOpen(SettingsSubPage.Advanced) },
             )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ---- 关于（收尾）----
+        PrefSectionLabel(stringResource(R.string.settings_section_about))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_section_about),
                 value = BuildConfig.VERSION_NAME,
@@ -237,8 +266,90 @@ fun SettingsPage(
 
         DockScrollBottomSpacer()
     }
+    if (showSettingsSearch) {
+        SettingsSearchDialog(
+            onDismiss = { showSettingsSearch = false },
+            onOpen = { page ->
+                showSettingsSearch = false
+                onOpen(page)
+            },
+        )
+    }
     }
 } // ScrollTopChrome
+
+/**
+ * 设置搜索面板（§6.10）：12 个设置目的地直达；空查询按最近打开
+ * 排序（只记经搜索打开、最近 10 条），有查询匹配项同样常用在前。
+ */
+@Composable
+private fun SettingsSearchDialog(
+    onDismiss: () -> Unit,
+    onOpen: (SettingsSubPage) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val pages = listOf(
+        SettingsSubPage.Appearance, SettingsSubPage.ConnectionCore,
+        SettingsSubPage.DataBackup, SettingsSubPage.SecurityLock,
+        SettingsSubPage.Advanced, SettingsSubPage.About,
+        SettingsSubPage.PerApp, SettingsSubPage.Connections,
+        SettingsSubPage.Logs, SettingsSubPage.Rules,
+        SettingsSubPage.Dns, SettingsSubPage.Proxy,
+    )
+    val titles = pages.associateWith { settingsSubPageTitle(it) }
+    val recent = remember {
+        Settings.settingsSearchRecent.lines().mapNotNull { line ->
+            val parts = line.split(",")
+            if (parts.size == 2) parts[0] to (parts[1].toLongOrNull() ?: 0L) else null
+        }.toMap()
+    }
+    val shown = pages
+        .filter { query.isBlank() || titles[it]?.contains(query, true) == true }
+        .sortedWith(
+            compareByDescending<SettingsSubPage> { recent[it.name] ?: 0L }
+                .thenBy { pages.indexOf(it) },
+        )
+    MxDialog(
+        show = true,
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.settings_search_hint),
+    ) {
+        Column {
+            MxTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = stringResource(R.string.settings_search_hint),
+            )
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                items(shown, key = { it.name }) { page ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val now = System.currentTimeMillis()
+                                val merged = (recent + (page.name to now)).entries
+                                    .sortedByDescending { it.value }
+                                    .take(10)
+                                Settings.settingsSearchRecent =
+                                    merged.joinToString("\n") { "${it.key},${it.value}" }
+                                onOpen(page)
+                            }
+                            .padding(horizontal = 8.dp, vertical = 14.dp),
+                    ) {
+                        Text(
+                            text = titles[page].orEmpty(),
+                            fontSize = 15.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 /** 外观二级页：主题色与语言（主题模式留一级页常用区）。 */
 @Composable
@@ -672,10 +783,24 @@ fun AdvancedSettingsPage(
     onOpen: (SettingsSubPage) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    // 悬浮筛选胶囊行（§6.10 长子页）：三组锚点跳转 + 选中跟随。
+    // 本页在子页容器内、无内容采样供给，胶囊走非采样磨砂（§6.2）。
+    val advScroll = rememberScrollState()
+    val advAnchors = remember { mutableStateMapOf<Int, Int>() }
+    val advScope = rememberCoroutineScope()
+    val advLabels = listOf(
+        stringResource(R.string.settings_section_status_copy),
+        stringResource(R.string.settings_section_diagnostics),
+        stringResource(R.string.settings_section_system),
+    )
+    val advSelected = advLabels.indices.lastOrNull { i ->
+        (advAnchors[i] ?: Int.MAX_VALUE) <= advScroll.value + 8
+    } ?: 0
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(advScroll)
             .padding(horizontal = 16.dp),
     ) {
         Spacer(Modifier.height(10.dp))
@@ -683,6 +808,9 @@ fun AdvancedSettingsPage(
         // ---- 通知与快捷开关 ----
         PrefSectionLabel(
             stringResource(R.string.settings_section_status_copy),
+            modifier = Modifier.onGloballyPositioned {
+                advAnchors[0] = it.positionInParent().y.roundToInt()
+            },
             help = stringResource(R.string.settings_status_copy_placeholders) + "\n\n" +
                 stringResource(R.string.settings_status_copy_placeholders_desc),
         )
@@ -838,7 +966,12 @@ fun AdvancedSettingsPage(
         Spacer(Modifier.height(16.dp))
 
         // ---- 诊断 ----
-        PrefSectionLabel(stringResource(R.string.settings_section_diagnostics))
+        PrefSectionLabel(
+            stringResource(R.string.settings_section_diagnostics),
+            modifier = Modifier.onGloballyPositioned {
+                advAnchors[1] = it.positionInParent().y.roundToInt()
+            },
+        )
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_subpage_connections),
@@ -855,7 +988,12 @@ fun AdvancedSettingsPage(
         Spacer(Modifier.height(16.dp))
 
         // ---- 系统 ----
-        PrefSectionLabel(stringResource(R.string.settings_section_system))
+        PrefSectionLabel(
+            stringResource(R.string.settings_section_system),
+            modifier = Modifier.onGloballyPositioned {
+                advAnchors[2] = it.positionInParent().y.roundToInt()
+            },
+        )
         val activity = androidx.compose.ui.platform.LocalView.current.context
         var batteryIgnored by remember {
             mutableStateOf(isIgnoringBatteryOptimizations(context))
@@ -901,24 +1039,46 @@ fun AdvancedSettingsPage(
         }
 
         DockScrollBottomSpacer()
+        Spacer(Modifier.height(48.dp))
+    }
+    FloatingFilterChips(
+        labels = advLabels,
+        selectedIndex = advSelected,
+        onSelect = { i ->
+            val target = advAnchors[i] ?: return@FloatingFilterChips
+            advScope.launch {
+                if (GlassDegrade.reduceMotion) advScroll.scrollTo(target)
+                else advScroll.animateScrollTo(target)
+            }
+        },
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(bottom = LocalDockBottomInset.current - 8.dp),
+    )
     }
 }
 
 
-/** Uppercase wide-tracked section label, reference style. */
+/** 分组小标题竖条款（规范 §4.1，0.6.0 与魔方对齐）：主色竖条 + 14sp Medium。 */
 @Composable
-private fun PrefSectionLabel(text: String, help: String? = null) {
-    val colors = LocalInterstellarColors.current
+private fun PrefSectionLabel(text: String, help: String? = null, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 0.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = 4.dp, end = 4.dp, top = 0.dp, bottom = 8.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(6.dp))
         Text(
             text,
-            color = colors.textTertiary,
-            fontSize = 11.sp,
+            color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onBackground,
+            fontSize = 14.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            letterSpacing = 2.sp,
             modifier = Modifier.weight(1f, fill = false),
         )
         if (!help.isNullOrBlank()) {
@@ -971,16 +1131,16 @@ private fun PrefRowShell(
                 title = title,
                 help = help,
                 color = colors.text,
-                fontSize = 15.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                fontSize = 16.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
             )
             if (!desc.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     desc,
                     color = colors.textTertiary,
-                    fontSize = 12.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                 )
             }
         }
@@ -1023,8 +1183,8 @@ private fun PrefSegRow(
             title = title,
             help = help,
             color = colors.text,
-            fontSize = 15.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            fontSize = 16.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
         )
         if (!desc.isNullOrBlank()) {
             Spacer(Modifier.height(2.dp))
@@ -1035,13 +1195,33 @@ private fun PrefSegRow(
                 lineHeight = 15.sp,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        MxSegmented(
-            items = items,
-            selected = selected,
-            onSelect = onSelect,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        // 设置类单选竖排勾选行（§4.3）：一选项一行、整行可点、
+        // 选中行尾主色对勾；不许横排分段条做设置单选。
+        items.forEachIndexed { index, item ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 6.dp),
+            ) {
+                Text(
+                    text = item,
+                    color = colors.text,
+                    fontSize = 15.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                if (index == selected) {
+                    Text(
+                        text = "✓",
+                        color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        }
     }
 }
 

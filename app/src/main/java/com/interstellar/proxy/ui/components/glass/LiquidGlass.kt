@@ -198,7 +198,10 @@ fun LiquidGlassSurface(
     val animationScope = rememberCoroutineScope()
     val deform = remember(animationScope) { DragDeformState(animationScope) }
     val currentOnClick by rememberUpdatedState(onClick)
+    // 减弱动态（§6.9）：形变层恒等，按下不放大拉伸、点击照常
+    val reduceMotion = GlassDegrade.reduceMotion
     val deformLayer: GraphicsLayerScope.() -> Unit = {
+        if (!reduceMotion) {
         val width = size.width
         val height = size.height
         val progress = deform.pressProgress
@@ -216,6 +219,7 @@ fun LiquidGlassSurface(
         scaleY = scale +
             maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
             (height / width).coerceAtMost(1f)
+        }
     }
     Box(
         modifier = modifier

@@ -1,6 +1,10 @@
 package com.interstellar.proxy.ui.components.miuix
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,11 +50,27 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Composable
 fun MxSectionLabel(text: String, modifier: Modifier = Modifier, help: String? = null) {
+    // 分组小标题竖条款（规范 §4.1，0.6.0 与魔方对齐）：主色竖条 +
+    // 14sp Medium 前景色标题，取代灰色 SmallTitle。
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
     ) {
-        SmallTitle(text = text, modifier = Modifier.weight(1f))
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(14.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MiuixTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
         if (!help.isNullOrBlank()) {
             MxHelpIcon(
                 text = help,

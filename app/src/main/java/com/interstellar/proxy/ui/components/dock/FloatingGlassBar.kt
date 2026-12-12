@@ -425,10 +425,10 @@ fun FloatingGlassBar(
                                                 24.dp.toPx(),
                                                 size.minDimension,
                                             ),
-                                            chromaticAberration = true,
+                                            chromaticAberration = !com.interstellar.proxy.ui.components.glass.GlassDegrade.powerSave,
                                         )
                                     },
-                                    highlight = { Highlight(alpha = 0.85f) },
+                                    highlight = { Highlight(alpha = if (com.interstellar.proxy.ui.components.glass.GlassDegrade.powerSave) 0.45f else 0.85f) },
                                     shadow = { null },
                                     onDrawSurface = { drawRect(glassTint) },
                                 )
@@ -488,10 +488,10 @@ fun FloatingGlassBar(
                                     24.dp.toPx() + 14.dp.toPx() * p,
                                     size.minDimension,
                                 ),
-                                chromaticAberration = true,
+                                chromaticAberration = !com.interstellar.proxy.ui.components.glass.GlassDegrade.powerSave,
                             )
                         },
-                        highlight = { Highlight(alpha = 0.85f) },
+                        highlight = { Highlight(alpha = if (com.interstellar.proxy.ui.components.glass.GlassDegrade.powerSave) 0.45f else 0.85f) },
                         shadow = {
                             Shadow(
                                 alpha = 0.25f +

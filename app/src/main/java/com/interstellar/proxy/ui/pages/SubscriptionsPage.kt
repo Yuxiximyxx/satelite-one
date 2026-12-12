@@ -1,7 +1,8 @@
 package com.interstellar.proxy.ui.pages
 
 import androidx.activity.compose.rememberLauncherForActivityResult
-import android.widget.Toast
+import androidx.compose.foundation.layout.heightIn
+import com.interstellar.proxy.ui.components.glass.GlassToast
 import androidx.compose.ui.platform.LocalContext
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -97,7 +98,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
     val scanLauncher = rememberLauncherForActivityResult(ScanContract()) { result ->
         val raw = result.contents?.trim().orEmpty()
         if (raw.isEmpty()) {
-            Toast.makeText(context, context.getString(R.string.subs_scan_failed), Toast.LENGTH_SHORT).show()
+            GlassToast.show(context.getString(R.string.subs_scan_failed))
         } else if (raw.startsWith("http://") || raw.startsWith("https://") ||
             raw.startsWith("clash://") || raw.startsWith("clashmeta://") ||
             raw.startsWith("satelite://")
@@ -128,7 +129,6 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
         ScrollTopChrome(
             topBar = {
                 MxTopBar(
-                    kicker = "SUBSCRIPTIONS",
                     title = stringResource(R.string.subs_title),
                     modifier = Modifier.padding(horizontal = 16.dp),
                     trailing = {
@@ -229,22 +229,42 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                     },
                 )
                 if (autoUpdate) {
-                    Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
-                        MxSegmented(
-                            items = listOf(
-                                stringResource(R.string.subs_interval_hourly),
-                                stringResource(R.string.subs_interval_6h),
-                                stringResource(R.string.subs_interval_12h),
-                                stringResource(R.string.subs_interval_daily),
-                            ),
-                            selected = listOf(1, 6, 12, 24).indexOf(interval).coerceAtLeast(1),
-                            onSelect = { index ->
-                                interval = listOf(1, 6, 12, 24)[index]
-                                Settings.autoUpdateIntervalHours = interval
-                                UpdateWorker.reschedule(context)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    // 档位型数值竖排勾选行（§4.3），不用横排分段条
+                    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                        listOf(
+                            1 to stringResource(R.string.subs_interval_hourly),
+                            6 to stringResource(R.string.subs_interval_6h),
+                            12 to stringResource(R.string.subs_interval_12h),
+                            24 to stringResource(R.string.subs_interval_daily),
+                        ).forEach { (hours, label) ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        interval = hours
+                                        Settings.autoUpdateIntervalHours = hours
+                                        UpdateWorker.reschedule(context)
+                                    }
+                                    .padding(vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 15.sp,
+                                    color = colors.text,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (interval == hours) {
+                                    Text(
+                                        text = "✓",
+                                        color = MiuixTheme.colorScheme.primary,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

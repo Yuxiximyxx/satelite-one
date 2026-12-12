@@ -239,12 +239,6 @@ object Settings {
             commit()
         }
 
-    var themeMode: String
-        get() = properties.getProperty("themeMode", "light")
-        set(value) {
-            properties.setProperty("themeMode", value)
-            commit()
-        }
 
     var accentId: String
         get() = properties.getProperty("accentId", "green")
@@ -407,6 +401,14 @@ object Settings {
         get() = properties.getProperty("nodesGroupsExpanded", "false").toBoolean()
         set(value) {
             properties.setProperty("nodesGroupsExpanded", value.toString())
+            commit()
+        }
+
+    /** 设置搜索最近打开（§6.10 常用置顶）：一行一条「页名,时间戳」，只留最近 10 条。 */
+    var settingsSearchRecent: String
+        get() = properties.getProperty("settingsSearchRecent", "")
+        set(value) {
+            properties.setProperty("settingsSearchRecent", value)
             commit()
         }
 

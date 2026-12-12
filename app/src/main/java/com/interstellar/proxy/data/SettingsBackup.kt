@@ -64,7 +64,7 @@ object SettingsBackup {
             mixSubscriptionUrls = Settings.mixSubscriptionIds.mapNotNull { idToUrl[it] }.distinct(),
             simpleRules = SimpleRulesStore.rules.toList(),
             dnsOverrides = DnsOverridesStore.entries.toList(),
-            themeMode = Settings.themeMode,
+            themeMode = "system", // 0.6.0 起外观跟随系统，旧备份值忽略
             accentId = Settings.accentId,
             heroStyle = Settings.heroStyle,
             appLanguage = Settings.appLanguage,

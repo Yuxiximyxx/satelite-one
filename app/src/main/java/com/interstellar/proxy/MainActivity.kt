@@ -109,6 +109,8 @@ import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 import com.interstellar.proxy.ui.components.dock.subPageScrollBottomInset
 import com.interstellar.proxy.ui.components.glass.LocalLayerBackdrop
 import com.interstellar.proxy.ui.components.glass.LiquidGlassIconButton
+import com.interstellar.proxy.ui.components.glass.GlassDegrade
+import com.interstellar.proxy.ui.components.glass.GlassToastHost
 import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
 import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
@@ -204,8 +206,8 @@ class MainActivity : FragmentActivity() {
                 androidx.compose.ui.platform.LocalContext provides localeContext,
             ) {
                 androidx.compose.runtime.key(themeVersion) {
-                    InterstellarTheme(themeMode = Settings.themeMode, accentId = Accents.selectedId) {
-                        MiuixThemeLayer(themeMode = Settings.themeMode) {
+                    InterstellarTheme(themeMode = "system", accentId = Accents.selectedId) {
+                        MiuixThemeLayer(themeMode = "system") {
                             AppRoot(
                                 nav = nav,
                                 onNavChange = { nav = it },
@@ -315,6 +317,7 @@ fun AppRoot(
         val owner = activity ?: return@DisposableEffect onDispose { }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                GlassDegrade.refresh(context)
                 val clip = runCatching {
                     InterstellarApplication.clipboard.primaryClip
                         ?.takeIf { it.itemCount > 0 }
@@ -538,6 +541,14 @@ fun AppRoot(
             )
         }
     }
+    // 玻璃 Toast 宿主（§6.10）：最外层浮层、录制子树之外；
+    // 一级页停底栏上方 12dp，子页停导航 inset 上方 16dp。
+    val toastNavBottom = WindowInsets.navigationBars
+        .asPaddingValues().calculateBottomPadding()
+    GlassToastHost(
+        bottomPadding = toastNavBottom + if (nav.pages.isEmpty()) 96.dp else 16.dp,
+        modifier = Modifier.align(Alignment.BottomCenter),
+    )
     }
     }
 }
@@ -557,8 +568,8 @@ private fun SubPageContainer(
     // 底部留白由内容侧 LocalDockBottomInset；顶栏 §6.6 渐进模糊。
     ScrollTopChrome(
         topBar = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            // 子页顶栏与魔方对齐（0.6.0）：返回玻璃钮左、标题绝对居中 title3
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -568,14 +579,13 @@ private fun SubPageContainer(
                     icon = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.main_back),
                     onClick = onBack,
+                    modifier = Modifier.align(Alignment.CenterStart),
                 )
-                Spacer(Modifier.width(12.dp))
                 Text(
                     title,
-                    color = scheme.onBackground,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    style = top.yukonga.miuix.kmp.theme.MiuixTheme.textStyles.title3,
+                    color = scheme.onSurface,
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
         },

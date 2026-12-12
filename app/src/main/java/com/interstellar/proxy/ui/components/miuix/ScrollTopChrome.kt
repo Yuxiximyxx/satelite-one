@@ -81,7 +81,7 @@ fun ScrollTopChrome(
     }
     // 带高实测（状态栏 + 标题区）：首帧用近似值种子，标题列量到后即刻校正
     var chromeHeightPx by remember {
-        mutableIntStateOf(statusBarPx + with(density) { 64.dp.roundToPx() })
+        mutableIntStateOf(statusBarPx + with(density) { 56.dp.roundToPx() })
     }
     // 渐显距离 = 标题区高度：滚过一个标题区，带到满强度
     val fadePx = (chromeHeightPx - statusBarPx).coerceAtLeast(1)
@@ -145,5 +145,5 @@ fun ScrollTopChrome(
 
 /** 可滚内容顶部留白：状态栏 + 标题区，让首屏不被顶栏挡住，仍可滚入模糊下。 */
 @Composable
-fun topChromeClearance(titleBlock: Dp = 72.dp): Dp =
+fun topChromeClearance(titleBlock: Dp = 56.dp): Dp =
     WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + titleBlock

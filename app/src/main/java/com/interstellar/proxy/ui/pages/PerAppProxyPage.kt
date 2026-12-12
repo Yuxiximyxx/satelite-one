@@ -1,8 +1,10 @@
 package com.interstellar.proxy.ui.pages
 
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.interstellar.proxy.ui.components.glass.BackToTopForLazy
+import com.interstellar.proxy.ui.components.glass.GlassToast
 import android.graphics.drawable.Drawable
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -164,15 +166,13 @@ fun PerAppProxyPage() {
         ) {
             MxButton(text = stringResource(R.string.perapp_auto_select), style = MxButtonStyle.Primary, modifier = Modifier.weight(1f), onClick = {
                 val n = vm.selectCommon()
-                Toast.makeText(
-                    context,
+                GlassToast.show(
                     if (n > 0) {
                         context.getString(R.string.perapp_common_selected, n)
                     } else {
                         context.getString(R.string.perapp_common_none)
                     },
-                    Toast.LENGTH_SHORT,
-                ).show()
+                )
             })
             MxButton(text = stringResource(R.string.perapp_select_visible), modifier = Modifier.weight(1f), onClick = { vm.selectAllVisible(visible) })
             MxButton(text = stringResource(R.string.perapp_clear), modifier = Modifier.weight(1f), onClick = { vm.clearSelection() })
@@ -187,7 +187,10 @@ fun PerAppProxyPage() {
             loading -> EmptyHint(text = stringResource(R.string.perapp_loading))
             visible.isEmpty() -> EmptyHint(text = stringResource(R.string.perapp_empty))
             else -> {
+                val appListState = rememberLazyListState()
+                Box(modifier = Modifier.fillMaxSize()) {
                 LazyColumn(
+                    state = appListState,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
@@ -200,6 +203,12 @@ fun PerAppProxyPage() {
                         )
                     }
                     item { DockScrollBottomSpacer() }
+                }
+                BackToTopForLazy(
+                    state = appListState,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(bottom = 16.dp),
+                )
                 }
             }
         }

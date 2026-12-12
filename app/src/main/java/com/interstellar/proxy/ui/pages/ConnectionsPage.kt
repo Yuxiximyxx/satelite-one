@@ -1,9 +1,11 @@
 package com.interstellar.proxy.ui.pages
 
 import android.content.ClipData
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.interstellar.proxy.ui.components.glass.BackToTopForLazy
+import com.interstellar.proxy.ui.components.glass.GlassToast
 import android.content.ClipboardManager
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -146,13 +148,25 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
                 if (filtered.isEmpty()) {
                     EmptyHint(text = stringResource(R.string.conn_filter_empty))
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val connListState = rememberLazyListState()
+                    Box(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        state = connListState,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
                         items(filtered, key = { it.id }) { conn ->
                             ConnectionRow(conn, onOpen = { detailId = conn.id }) {
                                 viewModel.closeConnection(conn.id)
                             }
                         }
                         item { DockScrollBottomSpacer() }
+                    }
+                    BackToTopForLazy(
+                        state = connListState,
+                        modifier = Modifier.align(Alignment.BottomEnd)
+                            .padding(bottom = 16.dp),
+                    )
                     }
                 }
             }
@@ -338,7 +352,7 @@ private fun DetailText(label: String, value: String, copyable: Boolean = true) {
                     Modifier.clickable {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText(label, value))
-                        Toast.makeText(context, context.getString(R.string.conn_copied), Toast.LENGTH_SHORT).show()
+                        GlassToast.show(context.getString(R.string.conn_copied))
                     }
                 } else Modifier,
             ),
