@@ -241,7 +241,7 @@ object Settings {
 
 
     var accentId: String
-        get() = properties.getProperty("accentId", "green")
+        get() = properties.getProperty("accentId", "miuix")
         set(value) {
             properties.setProperty("accentId", value)
             commit()
@@ -401,14 +401,6 @@ object Settings {
         get() = properties.getProperty("nodesGroupsExpanded", "false").toBoolean()
         set(value) {
             properties.setProperty("nodesGroupsExpanded", value.toString())
-            commit()
-        }
-
-    /** 设置搜索最近打开（§6.10 常用置顶）：一行一条「页名,时间戳」，只留最近 10 条。 */
-    var settingsSearchRecent: String
-        get() = properties.getProperty("settingsSearchRecent", "")
-        set(value) {
-            properties.setProperty("settingsSearchRecent", value)
             commit()
         }
 

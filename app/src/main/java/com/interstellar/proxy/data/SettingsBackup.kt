@@ -38,7 +38,7 @@ object SettingsBackup {
         val simpleRules: List<SimpleRouteRule> = emptyList(),
         val dnsOverrides: List<DnsOverrideEntry> = emptyList(),
         val themeMode: String = "system",
-        val accentId: String = "green",
+        val accentId: String = "miuix",
         val heroStyle: String = "smiley",
         val appLanguage: String = "system",
         val dynamicNotification: Boolean = true,

@@ -2,9 +2,6 @@ package com.interstellar.proxy.ui.pages
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyColumn
-import com.interstellar.proxy.ui.components.glass.LiquidGlassSurface
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -149,7 +146,6 @@ fun SettingsPage(
             )
         },
     ) { contentMod ->
-    var showSettingsSearch by remember { mutableStateOf(false) }
     Column(
         modifier = contentMod
             .verticalScroll(rememberScrollState())
@@ -157,25 +153,6 @@ fun SettingsPage(
     ) {
         // 给固定顶栏留空，内容可从栏下滚过
         Spacer(Modifier.height(topChromeClearance()))
-
-        // 悬浮搜索胶囊（§6.1 第 12 项）：点开设置搜索面板（常用置顶 §6.10）
-        LiquidGlassSurface(
-            modifier = Modifier.fillMaxWidth().height(40.dp),
-            shape = RoundedCornerShape(50),
-            onClick = { showSettingsSearch = true },
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_search_hint),
-                    color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 14.sp,
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
 
         // 分组标准（§4）：按场景分、组名名词短语、关于收尾；
         // 「常用/分类/高级」兜底组解散（0.6.0）。
@@ -266,90 +243,8 @@ fun SettingsPage(
 
         DockScrollBottomSpacer()
     }
-    if (showSettingsSearch) {
-        SettingsSearchDialog(
-            onDismiss = { showSettingsSearch = false },
-            onOpen = { page ->
-                showSettingsSearch = false
-                onOpen(page)
-            },
-        )
-    }
     }
 } // ScrollTopChrome
-
-/**
- * 设置搜索面板（§6.10）：12 个设置目的地直达；空查询按最近打开
- * 排序（只记经搜索打开、最近 10 条），有查询匹配项同样常用在前。
- */
-@Composable
-private fun SettingsSearchDialog(
-    onDismiss: () -> Unit,
-    onOpen: (SettingsSubPage) -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    val pages = listOf(
-        SettingsSubPage.Appearance, SettingsSubPage.ConnectionCore,
-        SettingsSubPage.DataBackup, SettingsSubPage.SecurityLock,
-        SettingsSubPage.Advanced, SettingsSubPage.About,
-        SettingsSubPage.PerApp, SettingsSubPage.Connections,
-        SettingsSubPage.Logs, SettingsSubPage.Rules,
-        SettingsSubPage.Dns, SettingsSubPage.Proxy,
-    )
-    val titles = pages.associateWith { settingsSubPageTitle(it) }
-    val recent = remember {
-        Settings.settingsSearchRecent.lines().mapNotNull { line ->
-            val parts = line.split(",")
-            if (parts.size == 2) parts[0] to (parts[1].toLongOrNull() ?: 0L) else null
-        }.toMap()
-    }
-    val shown = pages
-        .filter { query.isBlank() || titles[it]?.contains(query, true) == true }
-        .sortedWith(
-            compareByDescending<SettingsSubPage> { recent[it.name] ?: 0L }
-                .thenBy { pages.indexOf(it) },
-        )
-    MxDialog(
-        show = true,
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.settings_search_hint),
-    ) {
-        Column {
-            MxTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = stringResource(R.string.settings_search_hint),
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
-                items(shown, key = { it.name }) { page ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val now = System.currentTimeMillis()
-                                val merged = (recent + (page.name to now)).entries
-                                    .sortedByDescending { it.value }
-                                    .take(10)
-                                Settings.settingsSearchRecent =
-                                    merged.joinToString("\n") { "${it.key},${it.value}" }
-                                onOpen(page)
-                            }
-                            .padding(horizontal = 8.dp, vertical = 14.dp),
-                    ) {
-                        Text(
-                            text = titles[page].orEmpty(),
-                            fontSize = 15.sp,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** 外观二级页：主题色与语言（主题模式留一级页常用区）。 */
 @Composable

@@ -18,6 +18,8 @@ object Accents {
     data class Preset(val id: String, @androidx.annotation.StringRes val labelRes: Int, val light: Color, val dark: Color)
 
     val presets = listOf(
+        // MIUIX 蓝 = miuix 默认主色（浅 #3482FF / 深 #277AF7），0.6.1 起为默认主题色
+        Preset("miuix", com.interstellar.proxy.R.string.accent_miuix, Color(0xFF3482FF), Color(0xFF277AF7)),
         Preset("mint", com.interstellar.proxy.R.string.accent_mint, Color(0xFF1F9A72), Color(0xFF55C89A)),
         Preset("sky", com.interstellar.proxy.R.string.accent_sky, Color(0xFF2C6FAE), Color(0xFF64B5F6)),
         Preset("taro", com.interstellar.proxy.R.string.accent_taro, Color(0xFF7E5CD6), Color(0xFFB49AF0)),
@@ -45,7 +47,7 @@ object Accents {
     }
 
     fun normalize(id: String): String =
-        legacyMap[id] ?: id.takeIf { id -> presets.any { it.id == id } } ?: "mint"
+        legacyMap[id] ?: id.takeIf { id -> presets.any { it.id == id } } ?: "miuix"
 
     fun preset(id: String): Preset =
         presets.firstOrNull { it.id == normalize(id) } ?: presets.first()

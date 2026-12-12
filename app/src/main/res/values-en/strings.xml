@@ -149,6 +149,7 @@
     <string name="update_check_failed">Update check failed</string>
 
     <!-- accent names -->
+    <string name="accent_miuix">MIUIX Blue</string>
     <string name="accent_mint">Mint</string>
     <string name="accent_sky">Sky</string>
     <string name="accent_taro">Taro</string>
@@ -563,7 +564,6 @@
     <string name="help_got_it">Got it</string>
 
     <string name="nodes_search_hint">Search name / protocol / source</string>
-    <string name="settings_search_hint">Search settings</string>
     <string name="nodes_filter_bad_only">Timeout / untested only</string>
     <string name="nodes_search_empty">No matching nodes</string>
     <string name="import_offer_title">Import subscription</string>
