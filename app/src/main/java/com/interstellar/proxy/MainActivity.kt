@@ -594,11 +594,11 @@ private fun SubPageContainer(
         // 子页统一顶部避让（§1/§6.6）：内容槽先让出状态栏 + 标题行，
         // 各页不再自加 clearance——此前只有关于页做对，其余子页首行
         // 钻进模糊带与标题行打架（日志页大标题被盖、DNS 添加钮贴状态栏）。
-        Box(
-            modifier = contentMod.padding(
-                top = topChromeClearance(SUBPAGE_TITLE_BLOCK),
-            ),
-        ) {
+        // 顶部避让由各子页放进滚动内容首部（0.8.0 排查改）：
+        // 旧版容器在滚动区外垫 clearance，内容永远滚不进
+        // §6.6 模糊带、带子只糊底色。各页首个 Spacer /
+        // contentPadding 用 topChromeClearance(64.dp)。
+        Box(modifier = contentMod) {
             content()
         }
     }

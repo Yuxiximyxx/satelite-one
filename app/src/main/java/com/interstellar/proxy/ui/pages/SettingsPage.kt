@@ -278,7 +278,7 @@ fun SettingsPage(
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_section_about),
-                value = BuildConfig.VERSION_NAME,
+                desc = stringResource(R.string.settings_about_desc, BuildConfig.VERSION_NAME),
                 onClick = { onOpen(SettingsSubPage.About) },
             )
         }
@@ -312,7 +312,7 @@ fun SubscriptionSettingsPage() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
         PrefSectionLabel(stringResource(R.string.subs_config_mode_section))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             MxToggleRow(
@@ -368,7 +368,7 @@ fun SubscriptionSettingsPage() {
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 56.dp)
                                 .clickable {
                                     interval = hours
                                     Settings.autoUpdateIntervalHours = hours
@@ -408,7 +408,7 @@ fun AppearanceSettingsPage() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
 
         PrefSectionLabel(stringResource(R.string.settings_section_appearance))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
@@ -461,7 +461,7 @@ fun ConnectionSettingsPage(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
 
         // ---- 分流（本页是分流配置的唯一入口）----
         PrefSectionLabel(stringResource(R.string.settings_section_split))
@@ -561,7 +561,7 @@ fun SecuritySettingsPage() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
 
         PrefSectionLabel(stringResource(R.string.settings_cat_security_lock))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
@@ -649,7 +649,7 @@ fun DataBackupSettingsPage() {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
 
         // ---- 备份与恢复 ----
         PrefSectionLabel(
@@ -851,7 +851,7 @@ fun AdvancedSettingsPage(
             .verticalScroll(advScroll)
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
 
         // ---- 通知与快捷开关 ----
         PrefSectionLabel(
@@ -981,7 +981,7 @@ fun AdvancedSettingsPage(
                             onClick = { editingTpl = null },
                         )
                         MxButton(
-                            text = stringResource(R.string.help_got_it),
+                            text = stringResource(R.string.subs_save),
                             style = MxButtonStyle.Primary,
                             modifier = Modifier.weight(1f),
                             onClick = {
@@ -1205,7 +1205,8 @@ private fun PrefToggleRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    PrefRowShell(title = title, desc = desc, help = help) {
+    // 整行点按与拨开关同效（§4.3）
+    PrefRowShell(title = title, desc = desc, help = help, onClick = { onChange(!checked) }) {
         MxSwitch(checked = checked, onChange = onChange)
     }
 }
@@ -1250,7 +1251,7 @@ private fun PrefSegRow(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = 56.dp)
                     .clickable { onSelect(index) }
                     .padding(vertical = 6.dp),
             ) {
@@ -1396,7 +1397,7 @@ fun ProxySettingsPage(viewModel: com.interstellar.proxy.ui.AppViewModel, onOpen:
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
 
         // ---- 路由模式 ----
         PrefSectionLabel(stringResource(R.string.settings_routing_mode))

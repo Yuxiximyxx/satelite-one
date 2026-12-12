@@ -242,8 +242,8 @@ fun FloatingGlassBar(
     }
     val idleContent = if (darkBar) Color(0xFFF2F2F7) else Color(0xFF3A3A3C)
     val accent = scheme.primary
-    // 选中态内容色：深色沿用 accent；浅色药丸是深色基底，选中字/图标转浅色（§3）
-    val selectedContent = if (darkBar) accent else Color(0xFFF5F5F7)
+    // 选中态内容色：药丸深色调基底，深浅两主题选中字/图标一律浅色（§3）
+    val selectedContent = Color(0xFFF5F5F7)
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     val dockWidth = dockTargetWidth(tabs.size, screenWidth)
     val slotWidth = (dockWidth - DOCK_INNER_PADDING * 2) / tabs.size

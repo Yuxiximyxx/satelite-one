@@ -138,9 +138,7 @@ fun IpRiskSheet(
         title = stringResource(R.string.ip_risk_title),
     ) {
         Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp),
+            modifier = Modifier.padding(bottom = 4.dp),
         ) {
             val target = ip?.trim().orEmpty()
             if (target.isEmpty()) {

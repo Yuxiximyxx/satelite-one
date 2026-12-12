@@ -147,17 +147,12 @@ fun DashboardPage(
         // 底部消费 Dock 留白。只改版式层级，功能与数据来源不变。
         ScrollTopChrome(
             topBar = {
+                // 顶栏只留大标题（0.8.0 小乐定）：连接入口改到下方
+                // 「连接数」数字卡整卡可点，不再与右上图表钮重复
                 MxTopBar(
                     title = stringResource(R.string.app_name),
                     bigTitle = true,
                     modifier = Modifier.padding(horizontal = 16.dp),
-                    trailing = {
-                        LiquidGlassIconButton(
-                            icon = Icons.AutoMirrored.Outlined.TrendingUp,
-                            contentDescription = stringResource(R.string.dash_monitor),
-                            onClick = { onOpenSubPage(SettingsSubPage.Connections) },
-                        )
-                    },
                 )
             },
         ) { contentMod ->
@@ -166,7 +161,7 @@ fun DashboardPage(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
-                Spacer(Modifier.height(topChromeClearance()))
+                Spacer(Modifier.height(topChromeClearance(64.dp)))
 
                 // 版式重排共用派生值（口径与重排前一致，只提前计算）：
                 // 路由/切换模式文案供状态卡标签与「模式」组导航行共用；
@@ -388,6 +383,7 @@ fun DashboardPage(
                     NumberCard(
                         label = stringResource(R.string.dash_stat_connections),
                         modifier = Modifier.weight(1f),
+                        onClick = { onOpenSubPage(SettingsSubPage.Connections) },
                     ) {
                         Text(
                             connectionCount.toString(),
@@ -833,23 +829,36 @@ private fun StatusTag(text: String) {
 private fun NumberCard(
     label: String,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = LocalInterstellarColors.current
     MxCard(
         modifier = modifier.fillMaxWidth(),
         contentPadding = 16.dp,
+        onClick = onClick,
     ) {
         content()
         Spacer(Modifier.height(4.dp))
-        Text(
-            label,
-            color = colors.textTertiary,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                color = colors.textTertiary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (onClick != null) {
+                Text(
+                    "›",
+                    color = colors.textTertiary,
+                    fontSize = 16.sp,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+        }
     }
 }
 

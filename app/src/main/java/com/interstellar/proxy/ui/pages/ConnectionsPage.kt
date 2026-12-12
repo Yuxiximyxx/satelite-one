@@ -85,7 +85,7 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(com.interstellar.proxy.ui.components.miuix.topChromeClearance(64.dp)))
 
         // header stats
         val active = connections.filter { !it.closed }

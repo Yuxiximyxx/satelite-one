@@ -58,6 +58,7 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
+        Spacer(Modifier.height(com.interstellar.proxy.ui.components.miuix.topChromeClearance(64.dp)))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

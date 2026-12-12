@@ -49,6 +49,7 @@ fun LogsPage(viewModel: LogsViewModel) {
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
+        Spacer(Modifier.height(com.interstellar.proxy.ui.components.miuix.topChromeClearance(64.dp)))
         // 标题由 SubPageContainer 统一提供（旧版自带大标题行落在容器模糊带内、被盖住）；
         // 本页只留复制/清空动作行
         Row(

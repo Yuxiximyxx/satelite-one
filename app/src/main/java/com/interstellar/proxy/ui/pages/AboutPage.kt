@@ -57,9 +57,9 @@ fun AboutPage() {
             .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // 顶部避让由 SubPageContainer 统一提供，本页不再自加
+        Spacer(Modifier.height(com.interstellar.proxy.ui.components.miuix.topChromeClearance(64.dp)))
         AboutHeaderBlock()
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 16.dp) {
             Text(
                 stringResource(R.string.about_version_card),

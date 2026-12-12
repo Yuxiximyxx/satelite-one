@@ -70,6 +70,7 @@ fun PerAppProxyPage() {
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
+        Spacer(Modifier.height(com.interstellar.proxy.ui.components.miuix.topChromeClearance(64.dp)))
         // 返回钮 + 标题由 SubPageContainer 统一提供，本页不再自带（旧版双顶栏并存）
 
         // enable + mode

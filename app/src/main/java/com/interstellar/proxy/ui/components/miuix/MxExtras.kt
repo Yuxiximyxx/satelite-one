@@ -127,6 +127,11 @@ fun MxToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
+            // 整行点按与拨开关同效（§4.3），行高约 56dp
+            .heightIn(min = 56.dp)
+            .then(
+                if (enabled) Modifier.clickable { onChange(!checked) } else Modifier,
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .then(if (!enabled) Modifier.alpha(0.45f) else Modifier),
     ) {

@@ -19,7 +19,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
  */
 val MxCardRadius: Dp = 16.dp
 
-/** 嵌套内层元素圆角：随外层卡等比收小（卡内井、工具条小件）。 */
+/** 卡内小件圆角：内缩 4dp 时的同心值 max(0,16-4)=12（§2 同心公式，禁等比缩放）。 */
 val MxInnerRadius: Dp = 12.dp
 
 /**
@@ -40,13 +40,13 @@ val MxInnerRadius: Dp = 12.dp
 fun MxCard(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = MxCardRadius,
-    contentPadding: Dp = 14.dp,
+    contentPadding: Dp = 16.dp,
     onClick: (() -> Unit)? = null,
     border: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val bordered = if (border != null) {
-        modifier.border(2.dp, border, RoundedCornerShape(cornerRadius))
+        modifier.border(1.dp, border, RoundedCornerShape(cornerRadius))
     } else {
         modifier
     }

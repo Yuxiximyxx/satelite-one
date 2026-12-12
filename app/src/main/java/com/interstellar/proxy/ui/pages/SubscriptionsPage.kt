@@ -593,55 +593,16 @@ private fun EditSubscriptionDialog(
     }
 }
 
-/** 底部悬浮玻璃 toast：订阅更新成功/失败反馈，自动消退。 */
+/** 订阅反馈并入全局玻璃 Toast（§6.10 一套口径，0.8.0 排查改）：
+ * 旧版页面内实色条与全局 GlassToast 两套并存、位置还偏高。 */
 @Composable
 private fun SubscriptionsToast(viewModel: AppViewModel, modifier: Modifier = Modifier) {
     val toast by viewModel.toast.collectAsState()
-    // 底部偏移吃宿主底栏留白（导航 inset + 112 ≥ 100 + inset），
-    // 旧版贴底 18dp 正压在悬浮底栏区间里、会被栏盖住
-    val dockBottom = LocalDockBottomInset.current
-    androidx.compose.animation.AnimatedVisibility(
-        visible = toast != null,
-        enter = slideInVertically(
-            tween(240, easing = com.interstellar.proxy.ui.theme.Motion.EaseOutQuart),
-        ) { it / 2 } + fadeIn(tween(240)),
-        exit = fadeOut(tween(200)) + slideOutVertically(tween(220)) { it / 2 },
-        modifier = modifier
-            .padding(horizontal = 24.dp)
-            .padding(bottom = dockBottom),
-    ) {
-        val t = toast ?: return@AnimatedVisibility
-        val colors = LocalInterstellarColors.current
-        val ok = t.kind == com.interstellar.proxy.ui.UiToast.Kind.Success
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                // 表面色统一（0.5.29）：旧 panelSolid 是藏青实色，
-                // 与全应用表面系脱节；改主题 surfaceContainer 令牌。
-                .background(MiuixTheme.colorScheme.surfaceContainer)
-                .border(
-                    1.dp,
-                    if (ok) colors.primaryBorder else colors.border,
-                    RoundedCornerShape(50),
-                )
-                .padding(horizontal = 16.dp, vertical = 11.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(if (ok) colors.success else colors.danger),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                t.text,
-                color = colors.text,
-                fontSize = 13.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+    LaunchedEffect(toast) {
+        val t = toast ?: return@LaunchedEffect
+        com.interstellar.proxy.ui.components.glass.GlassToast.show(
+            t.text,
+            long = t.kind != com.interstellar.proxy.ui.UiToast.Kind.Success,
+        )
     }
 }

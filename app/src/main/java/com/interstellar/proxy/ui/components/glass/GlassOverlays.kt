@@ -18,10 +18,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -121,14 +126,27 @@ fun GlassToastHost(bottomPadding: Dp, modifier: Modifier = Modifier) {
     ) {
         val m = msg ?: return@AnimatedVisibility
         LiquidGlassSurface(shape = RoundedCornerShape(50)) {
-            Text(
-                text = m.text,
-                color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 13.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .heightIn(min = 40.dp)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = m.text,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -247,7 +265,7 @@ fun FloatingFilterChips(
 }
 
 /**
- * 回到顶部玻璃钮（规范 §6.1 第 10 项）：48dp 玻璃圆钮，图标主题
+ * 回到顶部玻璃钮（规范 §6.1 第 10 项）：44dp 玻璃圆钮，图标主题
  * 前景色（LiquidGlassIconButton 已按 onSurface），钮体细描边。
  * 位置由调用方 modifier 对齐（右下、胶囊行/底栏上方 12dp）。
  */
@@ -278,8 +296,8 @@ fun BackToTopButton(
                 icon = Icons.Filled.KeyboardArrowUp,
                 contentDescription = "回到顶部",
                 onClick = onClick,
-                size = 48.dp,
-                iconSize = 24.dp,
+                size = 44.dp,
+                iconSize = 22.dp,
             )
         }
     }

@@ -146,7 +146,7 @@ fun AddSubscriptionDialog(
                                             if (!pasted.isNullOrBlank()) url = pasted
                                         }
                                     }
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    .padding(horizontal = 10.dp, vertical = 12.dp),
                             )
                         },
                     )
@@ -206,7 +206,6 @@ fun AddSubscriptionDialog(
                         }
                         MxButton(
                             text = stringResource(R.string.adddlg_cancel),
-                            style = MxButtonStyle.Danger,
                             modifier = Modifier.weight(1f),
                             onClick = onCancel,
                         )

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,7 +67,7 @@ fun CustomRulesPage(viewModel: AppViewModel) {
             .fillMaxSize()
             .padding(horizontal = 16.dp),
     ) {
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(com.interstellar.proxy.ui.components.miuix.topChromeClearance(64.dp)))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -297,6 +298,7 @@ private fun RuleEditorSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
                                     .clickable { nodeId = id }
                                     .padding(vertical = 7.dp),
                             ) {
@@ -315,7 +317,16 @@ private fun RuleEditorSheet(
                                     fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
                                 )
+                                if (nodeId == id) {
+                                    Text(
+                                        "✓",
+                                        color = MiuixTheme.colorScheme.primary,
+                                        fontSize = 18.sp,
+                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }

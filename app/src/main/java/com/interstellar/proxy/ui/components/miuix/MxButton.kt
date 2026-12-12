@@ -23,7 +23,7 @@ enum class MxButtonStyle { Primary, Secondary, Danger }
 
 /**
  * 规范 §7：主/次/危险按钮高 48、全胶囊（圆角 24）；尺寸写死。
- * 危险为独立实色红底，不做玻璃。
+ * 危险为独立实色红字按钮（§6.1/§7.3），不做红底、不做玻璃。
  */
 @Composable
 fun MxButton(
@@ -40,10 +40,10 @@ fun MxButton(
         MxButtonStyle.Primary -> ButtonDefaults.buttonColorsPrimary()
         MxButtonStyle.Secondary -> ButtonDefaults.buttonColors()
         MxButtonStyle.Danger -> ButtonDefaults.buttonColors(
-            color = interstellar.danger,
-            contentColor = Color.White,
-            disabledColor = interstellar.danger.copy(alpha = 0.35f),
-            disabledContentColor = Color.White.copy(alpha = 0.6f),
+            color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surfaceContainerHigh,
+            contentColor = interstellar.danger,
+            disabledColor = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.surfaceContainerHigh,
+            disabledContentColor = interstellar.danger.copy(alpha = 0.4f),
         )
     }
     Button(

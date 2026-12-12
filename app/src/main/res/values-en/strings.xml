@@ -641,4 +641,5 @@
     <string name="widget_next_node">Next node</string>
     <string name="dns_presets_title">Public DNS bootstrap presets</string>
     <string name="dns_presets_hint">One-tap hosts overrides for DoH domains under pollution; does not change the DNS stack</string>
+    <string name="settings_about_desc">Version %1$s · Three-core proxy client</string>
 </resources>

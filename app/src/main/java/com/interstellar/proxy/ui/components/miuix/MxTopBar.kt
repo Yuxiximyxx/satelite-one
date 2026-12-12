@@ -23,7 +23,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 规范 §6.6：不衬实色顶栏带、不做整条玻璃；内容滚过时靠宿主
  * [ScrollTopChrome] 做滚动驱动的渐进模糊 + 表面色 tint（0.5.32
  * 定版不动）。[titleNote] 为标题下的一行小字注（如当前订阅名）。
- * [bigTitle] 为首页形态（规范 §4.4，魔方首页）：左对齐 28sp Bold
+ * [bigTitle] 为首页形态（规范 §4.4，魔方首页）：左对齐 40sp Bold
  * 大标题 + 右上玻璃圆钮；默认 false 时居中 title3 不变，其他页面零影响。
  */
 @Composable
@@ -38,7 +38,9 @@ fun MxTopBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp),
+            // 大标题形态标题块 64dp（40sp 字高），其余页 56dp 不变；
+            // 调用方 clearance 同步传 64dp，模糊带按实测高走
+            .height(if (bigTitle) 64.dp else 56.dp),
     ) {
         Column(
             horizontalAlignment = if (bigTitle) Alignment.Start else Alignment.CenterHorizontally,
@@ -48,7 +50,7 @@ fun MxTopBar(
                 Text(
                     title,
                     color = scheme.onSurface,
-                    fontSize = 28.sp,
+                    fontSize = 40.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
