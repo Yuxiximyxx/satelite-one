@@ -120,6 +120,9 @@ import com.interstellar.proxy.ui.theme.Motion
 import com.interstellar.proxy.ui.theme.InterstellarTheme
 import com.interstellar.proxy.ui.theme.MiuixThemeLayer
 import com.interstellar.proxy.ui.components.miuix.MxAppScaffold
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
 
 class MainActivity : FragmentActivity() {
 
@@ -491,8 +494,8 @@ fun AppRoot(
         } // 录制层结束：底栏与弹窗宿主在其外采样
         // 贴底通栏底栏（悬浮关）：标准 MIUIX 通栏，子页/键盘时隐藏
         if (!GlassDegrade.floatingDock && nav.pages.isEmpty() && !imeVisible) {
-            top.yukonga.miuix.kmp.basic.NavigationBar(
-                mode = top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode.IconAndText,
+            NavigationBar(
+                mode = NavigationBarDisplayMode.IconAndText,
             ) {
                 val dockItems = listOf(
                     Triple(Icons.Outlined.Home, Icons.Filled.Home, R.string.main_tab_home),
@@ -501,7 +504,7 @@ fun AppRoot(
                     Triple(Icons.Outlined.Settings, Icons.Filled.Settings, R.string.main_tab_settings),
                 )
                 dockItems.forEachIndexed { i, (icon, iconSelected, labelRes) ->
-                    top.yukonga.miuix.kmp.basic.NavigationBarItem(
+                    NavigationBarItem(
                         selected = pagerState.currentPage == i,
                         onClick = { jumpTo(tabs[i]) },
                         icon = if (pagerState.currentPage == i) iconSelected else icon,

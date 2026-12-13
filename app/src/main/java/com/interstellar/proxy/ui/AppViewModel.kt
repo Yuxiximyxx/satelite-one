@@ -85,12 +85,12 @@ data class UiToast(val text: String, val kind: Kind) {
  * subscriptions, and start/stop orchestration.
  */
 class AppViewModel(application: Application) : AndroidViewModel(application) {
-    /** Localized string following the CURRENT language (live, no restart needed). */
+    /** 系统语言字符串（0.8.4 语言跟随系统）。 */
     private fun str(@androidx.annotation.StringRes id: Int): String =
-        getApplication().getString(id)
+        getApplication<android.app.Application>().getString(id)
 
     private fun str(@androidx.annotation.StringRes id: Int, vararg formatArgs: Any): String =
-        getApplication().getString(id, *formatArgs)
+        getApplication<android.app.Application>().getString(id, *formatArgs)
 
     private val _status = MutableStateFlow(Status.Stopped)
     val status: StateFlow<Status> = _status
