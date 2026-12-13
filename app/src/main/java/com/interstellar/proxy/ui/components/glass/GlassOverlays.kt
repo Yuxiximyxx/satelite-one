@@ -83,12 +83,12 @@ object GlassDegrade {
     )
         private set
 
-    fun setGlassEnabled(enabled: Boolean) {
+    fun updateGlassEnabled(enabled: Boolean) {
         glassEnabled = enabled
         com.interstellar.proxy.data.Settings.glassEnabled = enabled
     }
 
-    fun setFloatingDock(enabled: Boolean) {
+    fun updateFloatingDock(enabled: Boolean) {
         floatingDock = enabled
         com.interstellar.proxy.data.Settings.floatingDockEnabled = enabled
     }

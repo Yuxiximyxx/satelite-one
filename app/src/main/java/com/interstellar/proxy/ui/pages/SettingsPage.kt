@@ -145,7 +145,7 @@ fun SettingsPage(
                 title = stringResource(R.string.settings_glass_title),
                 help = stringResource(R.string.settings_glass_desc),
                 checked = GlassDegrade.glassEnabled,
-                onChange = { GlassDegrade.setGlassEnabled(it) },
+                onChange = { GlassDegrade.updateGlassEnabled(it) },
             )
         }
 
@@ -158,7 +158,7 @@ fun SettingsPage(
                 title = stringResource(R.string.settings_floating_dock_title),
                 help = stringResource(R.string.settings_floating_dock_desc),
                 checked = GlassDegrade.floatingDock,
-                onChange = { GlassDegrade.setFloatingDock(it) },
+                onChange = { GlassDegrade.updateFloatingDock(it) },
             )
         }
 
