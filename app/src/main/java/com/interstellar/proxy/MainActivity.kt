@@ -67,7 +67,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,7 +87,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.interstellar.proxy.InterstellarApplication
 import com.interstellar.proxy.R
-import com.interstellar.proxy.ktx.wrapAppLocale
 import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.ui.AppViewModel
 import com.interstellar.proxy.ui.ConnectionsViewModel
@@ -101,8 +99,6 @@ import com.interstellar.proxy.ui.pages.PerAppProxyPage
 import com.interstellar.proxy.ui.pages.SettingsPage
 import com.interstellar.proxy.ui.pages.AboutPage
 import com.interstellar.proxy.ui.pages.SettingsSubPage
-import com.interstellar.proxy.ui.pages.setLanguageChangedListener
-import com.interstellar.proxy.ui.pages.setThemeChangedListener
 import com.interstellar.proxy.ui.components.dock.FloatingDockTab
 import com.interstellar.proxy.ui.components.dock.FloatingGlassBar
 import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
@@ -119,7 +115,6 @@ import com.interstellar.proxy.ui.components.miuix.topChromeClearance
 import com.interstellar.proxy.ui.components.dock.dockScrollBottomInset
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import com.interstellar.proxy.ui.theme.Motion
 import com.interstellar.proxy.ui.theme.InterstellarTheme
@@ -131,10 +126,6 @@ class MainActivity : FragmentActivity() {
     private var pendingStart: (() -> Unit)? = null
     /** Deep Link 原文；Compose 侧消费后清空。 */
     private val pendingDeepLink = mutableStateOf<String?>(null)
-
-    override fun attachBaseContext(newBase: android.content.Context) {
-        super.attachBaseContext(newBase.wrapAppLocale())
-    }
 
     override fun onStart() {
         super.onStart()
@@ -191,44 +182,27 @@ class MainActivity : FragmentActivity() {
             pendingDeepLink.value = deepLinkRawFrom(intent)
         }
         setContent {
-            var themeVersion by remember { mutableIntStateOf(0) }
-            setThemeChangedListener { themeVersion++ }
-            // language switches swap LocalContext (localized resources) under
-            // the whole tree in place — no activity recreate, no window flash
-            var languageVersion by remember { mutableIntStateOf(0) }
-            setLanguageChangedListener { languageVersion++ }
-            val localeContext = remember(languageVersion) {
-                com.interstellar.proxy.ktx.AppLanguage.pinnedTag(this)?.let {
-                    com.interstellar.proxy.ktx.LocaleContextWrapper(this)
-                } ?: (this as android.content.Context)
-            }
-            // nav lives OUTSIDE the theme key so theme switches never reset
-            // the current tab / sub-page
+            // 深浅跟随系统、主题色固定 MIUIX 蓝、语言跟随系统
+            // （0.8.4 删外观与语言设置，只留默认一套）
             var nav by remember { mutableStateOf(NavState()) }
-            androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalContext provides localeContext,
-            ) {
-                androidx.compose.runtime.key(themeVersion) {
-                    InterstellarTheme(themeMode = "system", accentId = Accents.selectedId) {
-                        MiuixThemeLayer(themeMode = "system") {
-                            AppRoot(
-                                nav = nav,
-                                onNavChange = { nav = it },
-                                deepLinkRaw = pendingDeepLink.value,
-                                onDeepLinkConsumed = { pendingDeepLink.value = null },
-                                requestVpnThenStart = { onReady ->
-                                    val prepare = VpnService.prepare(this)
-                                    android.util.Log.d("InterstellarUI", "vpn prepare=" + (prepare != null))
-                                    if (prepare != null) {
-                                        pendingStart = onReady
-                                        vpnPermissionLauncher.launch(prepare)
-                                    } else {
-                                        onReady()
-                                    }
-                                },
-                            )
-                        }
-                    }
+            InterstellarTheme(themeMode = "system") {
+                MiuixThemeLayer(themeMode = "system") {
+                    AppRoot(
+                        nav = nav,
+                        onNavChange = { nav = it },
+                        deepLinkRaw = pendingDeepLink.value,
+                        onDeepLinkConsumed = { pendingDeepLink.value = null },
+                        requestVpnThenStart = { onReady ->
+                            val prepare = VpnService.prepare(this)
+                            android.util.Log.d("InterstellarUI", "vpn prepare=" + (prepare != null))
+                            if (prepare != null) {
+                                pendingStart = onReady
+                                vpnPermissionLauncher.launch(prepare)
+                            } else {
+                                onReady()
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -364,15 +338,22 @@ fun AppRoot(
         LocalGlassOverlayState provides overlayState,
     ) {
     // 最外层铺满页面底色到物理底边，底栏下不垫实色带（规格 §2.1 / 红线 5）
+    val imeVisible = WindowInsets.ime
+        .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg),
     ) {
+        // 底栏双态（0.8.4）：悬浮形态内容全高、底栏浮在其上；
+        // 贴底形态内容区收进 Column 上部、通栏底栏占底部一行，
+        // 内容不被栏遮挡（与魔方同口径）
+        Column(modifier = Modifier.fillMaxSize()) {
         // 录制层：页面内容全量录进 backdrop 供底栏/弹窗采样
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .layerBackdrop(backdrop)
                 .background(colors.bg),
         ) {
@@ -433,7 +414,6 @@ fun AppRoot(
                                 SettingsSubPage.Proxy -> com.interstellar.proxy.ui.pages.ProxySettingsPage(appViewModel) { sub -> push(sub) }
                                 SettingsSubPage.Rules -> com.interstellar.proxy.ui.pages.CustomRulesPage(appViewModel)
                                 SettingsSubPage.Dns -> com.interstellar.proxy.ui.pages.DnsOverridesPage(appViewModel)
-                                SettingsSubPage.Appearance -> com.interstellar.proxy.ui.pages.AppearanceSettingsPage()
                                 SettingsSubPage.ConnectionCore -> com.interstellar.proxy.ui.pages.ConnectionSettingsPage(
                                     onOpen = { sub -> push(sub) },
                                     onSplitRulesEnabled = { appViewModel.setSplitRulesEnabled(it) },
@@ -454,7 +434,14 @@ fun AppRoot(
                         val navBottomPadding = WindowInsets.navigationBars
                             .asPaddingValues()
                             .calculateBottomPadding()
-                        val bottomInset = dockScrollBottomInset(navBottomPadding)
+                        // 底栏双态（0.8.4）：悬浮形态留白 = 导航 inset
+                        // + 112；贴底通栏形态内容区已在栏上方，只留
+                        // 28（浮层底边停内容底上方 12 的口径不变）
+                        val bottomInset = if (GlassDegrade.floatingDock) {
+                            dockScrollBottomInset(navBottomPadding)
+                        } else {
+                            28.dp
+                        }
                         CompositionLocalProvider(
                             LocalDockBottomInset provides bottomInset,
                         ) {
@@ -502,10 +489,31 @@ fun AppRoot(
                     }
                 }
         } // 录制层结束：底栏与弹窗宿主在其外采样
-        // 悬浮底栏：录制层外兄弟节点；子页在场 / 键盘弹起时隐藏
-        val imeVisible = WindowInsets.ime
-            .getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-        if (nav.pages.isEmpty() && !imeVisible) FloatingGlassBar(
+        // 贴底通栏底栏（悬浮关）：标准 MIUIX 通栏，子页/键盘时隐藏
+        if (!GlassDegrade.floatingDock && nav.pages.isEmpty() && !imeVisible) {
+            top.yukonga.miuix.kmp.basic.NavigationBar(
+                mode = top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode.IconAndText,
+            ) {
+                val dockItems = listOf(
+                    Triple(Icons.Outlined.Home, Icons.Filled.Home, R.string.main_tab_home),
+                    Triple(Icons.Outlined.Hub, Icons.Filled.Hub, R.string.main_tab_nodes),
+                    Triple(Icons.Outlined.Subscriptions, Icons.Filled.Subscriptions, R.string.main_tab_subs),
+                    Triple(Icons.Outlined.Settings, Icons.Filled.Settings, R.string.main_tab_settings),
+                )
+                dockItems.forEachIndexed { i, (icon, iconSelected, labelRes) ->
+                    top.yukonga.miuix.kmp.basic.NavigationBarItem(
+                        selected = pagerState.currentPage == i,
+                        onClick = { jumpTo(tabs[i]) },
+                        icon = if (pagerState.currentPage == i) iconSelected else icon,
+                        label = stringResource(labelRes),
+                    )
+                }
+            }
+        }
+        } // Column：内容区 + 贴底底栏
+        // 悬浮底栏：录制层外兄弟节点；子页在场 / 键盘弹起时隐藏；
+        // 玻璃关时栏体实色（FloatingGlassBar glass 参数）
+        if (GlassDegrade.floatingDock && nav.pages.isEmpty() && !imeVisible) FloatingGlassBar(
             backdrop = backdrop,
             items = listOf(
                 FloatingDockTab(Icons.Outlined.Home, Icons.Filled.Home, stringResource(R.string.main_tab_home)),
@@ -518,7 +526,7 @@ fun AppRoot(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .zIndex(10f),
-            glass = true,
+            glass = GlassDegrade.glassEnabled,
         )
         // 弹窗宿主：真液态玻璃采样内容层（§5），压在底栏之上
         GlassOverlayHost(
@@ -567,7 +575,11 @@ fun AppRoot(
     val toastNavBottom = WindowInsets.navigationBars
         .asPaddingValues().calculateBottomPadding()
     GlassToastHost(
-        bottomPadding = toastNavBottom + if (nav.pages.isEmpty()) 96.dp else 16.dp,
+        bottomPadding = toastNavBottom + when {
+            nav.pages.isNotEmpty() -> 16.dp
+            GlassDegrade.floatingDock -> 96.dp
+            else -> 76.dp
+        },
         modifier = Modifier.align(Alignment.BottomCenter),
     )
     }

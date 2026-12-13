@@ -240,10 +240,19 @@ object Settings {
         }
 
 
-    var accentId: String
-        get() = properties.getProperty("accentId", "miuix")
+    /** 悬浮底栏（0.8.4）：默认开；关掉后底栏贴底通栏、不悬浮（底栏双态）。 */
+    var floatingDockEnabled: Boolean
+        get() = properties.getProperty("floatingDockEnabled", "true").toBoolean()
         set(value) {
-            properties.setProperty("accentId", value)
+            properties.setProperty("floatingDockEnabled", value.toString())
+            commit()
+        }
+
+    /** 玻璃质感（全局，0.8.4）：默认开；关掉后全部玻璃层实色回退、无模糊。 */
+    var glassEnabled: Boolean
+        get() = properties.getProperty("glassEnabled", "true").toBoolean()
+        set(value) {
+            properties.setProperty("glassEnabled", value.toString())
             commit()
         }
 
@@ -252,23 +261,6 @@ object Settings {
         get() = properties.getProperty("heroStyle", "smiley")
         set(value) {
             properties.setProperty("heroStyle", value)
-            commit()
-        }
-
-    /** App language: "system" (default) | "zh" | "en"; attachBaseContext re-reads after invalidate. */
-    var appLanguage: String
-        get() = properties.getProperty("appLanguage", com.interstellar.proxy.ktx.AppLanguage.SYSTEM)
-        set(value) {
-            properties.setProperty("appLanguage", value)
-            commit()
-            com.interstellar.proxy.ktx.AppLanguage.invalidate()
-        }
-
-    /** Legacy key from the pre-glow era; the macaron accent (see ui.theme.Accents) replaced it. */
-    var glowColorId: String
-        get() = properties.getProperty("glowColorId", "matcha")
-        set(value) {
-            properties.setProperty("glowColorId", value)
             commit()
         }
 

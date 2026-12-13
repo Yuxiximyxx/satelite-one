@@ -1,6 +1,5 @@
 package com.interstellar.proxy.ui.pages
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInParent
@@ -9,8 +8,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import com.interstellar.proxy.ui.components.dock.LocalDockBottomInset
 import com.interstellar.proxy.ui.components.glass.GlassDegrade
 import com.interstellar.proxy.ui.components.glass.FloatingFilterChips
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,7 +42,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,26 +77,11 @@ import com.interstellar.proxy.ui.components.miuix.MxToggleRow
 import com.interstellar.proxy.ui.components.miuix.MxTopBar
 import com.interstellar.proxy.ui.components.miuix.ScrollTopChrome
 import com.interstellar.proxy.ui.components.miuix.topChromeClearance
-import com.interstellar.proxy.ui.theme.Accents
 import com.interstellar.proxy.ui.theme.LocalInterstellarColors
 import kotlinx.coroutines.launch
 import com.interstellar.proxy.ui.components.dock.DockScrollBottomSpacer
 
-private var onThemeChanged: (() -> Unit)? = null
-
-/** Registered by MainActivity so setting changes re-compose the theme. */
-fun setThemeChangedListener(listener: () -> Unit) {
-    onThemeChanged = listener
-}
-
-private var onLanguageChanged: (() -> Unit)? = null
-
-/** Registered by MainActivity: swaps LocalContext (localized resources) in place. */
-fun setLanguageChangedListener(listener: () -> Unit) {
-    onLanguageChanged = listener
-}
-
-enum class SettingsSubPage { Settings, About, PerApp, Connections, Logs, Rules, Dns, Proxy, Appearance, ConnectionCore, SubscriptionSettings, DataBackup, SecurityLock, Advanced }
+enum class SettingsSubPage { Settings, About, PerApp, Connections, Logs, Rules, Dns, Proxy, ConnectionCore, SubscriptionSettings, DataBackup, SecurityLock, Advanced }
 
 /** Bottom-dock root tabs (satelite's navbar, phone layout). */
 enum class MainTab { Home, Nodes, Subscriptions, Settings }
@@ -117,7 +97,6 @@ fun settingsSubPageTitle(page: SettingsSubPage): String = when (page) {
     SettingsSubPage.Rules -> stringResource(R.string.settings_subpage_rules)
     SettingsSubPage.Dns -> stringResource(R.string.settings_subpage_dns)
     SettingsSubPage.Proxy -> stringResource(R.string.settings_subpage_proxy)
-    SettingsSubPage.Appearance -> stringResource(R.string.settings_section_appearance)
     SettingsSubPage.ConnectionCore -> stringResource(R.string.settings_cat_connection_core)
     SettingsSubPage.SubscriptionSettings -> stringResource(R.string.subs_settings_title)
     SettingsSubPage.DataBackup -> stringResource(R.string.settings_cat_data_backup)
@@ -159,6 +138,32 @@ fun SettingsPage(
 
         // 分组标准（§4）：按场景分、组名名词短语、关于收尾；
         // 「常用/分类/高级」兜底组解散（0.6.0）。
+        // ---- 界面（全局玻璃质感，§4.1：全局开关归界面组）----
+        PrefSectionLabel(stringResource(R.string.settings_group_interface))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefToggleRow(
+                title = stringResource(R.string.settings_glass_title),
+                help = stringResource(R.string.settings_glass_desc),
+                checked = GlassDegrade.glassEnabled,
+                onChange = { GlassDegrade.setGlassEnabled(it) },
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ---- 底栏（悬浮底栏双态）----
+        PrefSectionLabel(stringResource(R.string.settings_group_dock))
+        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+            PrefToggleRow(
+                title = stringResource(R.string.settings_floating_dock_title),
+                help = stringResource(R.string.settings_floating_dock_desc),
+                checked = GlassDegrade.floatingDock,
+                onChange = { GlassDegrade.setFloatingDock(it) },
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
         // ---- 连接 ----
         PrefSectionLabel(stringResource(R.string.settings_group_connection))
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
@@ -221,19 +226,6 @@ fun SettingsPage(
                 title = stringResource(R.string.subs_settings_title),
                 desc = summary,
                 onClick = { onOpen(SettingsSubPage.SubscriptionSettings) },
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // ---- 外观与语言（深浅色跟随系统，只留主题色与语言）----
-        PrefSectionLabel(stringResource(R.string.settings_group_appearance_language))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefNavRow(
-                title = stringResource(R.string.settings_section_appearance),
-                value = Accents.presets.firstOrNull { it.id == Accents.selectedId }
-                    ?.let { stringResource(it.labelRes) },
-                onClick = { onOpen(SettingsSubPage.Appearance) },
             )
         }
 
@@ -395,56 +387,6 @@ fun SubscriptionSettingsPage() {
                 }
             }
         }
-        DockScrollBottomSpacer()
-    }
-}
-
-/** 外观二级页：主题色与语言（主题模式留一级页常用区）。 */
-@Composable
-fun AppearanceSettingsPage() {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-    ) {
-        Spacer(Modifier.height(topChromeClearance(64.dp) + 10.dp))
-
-        PrefSectionLabel(stringResource(R.string.settings_section_appearance))
-        MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-            PrefSwatchRow(
-                title = stringResource(R.string.settings_accent_title),
-                help = stringResource(R.string.settings_accent_desc),
-            )
-            var appLanguage by remember { mutableStateOf(Settings.appLanguage) }
-            PrefSegRow(
-                title = androidx.compose.ui.res.stringResource(R.string.settings_language_title),
-                help = androidx.compose.ui.res.stringResource(R.string.settings_language_desc),
-                items = listOf(
-                    androidx.compose.ui.res.stringResource(R.string.settings_language_system),
-                    "中文",
-                    "English",
-                ),
-                selected = listOf(
-                    com.interstellar.proxy.ktx.AppLanguage.SYSTEM,
-                    com.interstellar.proxy.ktx.AppLanguage.CHINESE,
-                    com.interstellar.proxy.ktx.AppLanguage.ENGLISH,
-                ).indexOf(appLanguage).coerceAtLeast(0),
-                onSelect = { index ->
-                    val value = listOf(
-                        com.interstellar.proxy.ktx.AppLanguage.SYSTEM,
-                        com.interstellar.proxy.ktx.AppLanguage.CHINESE,
-                        com.interstellar.proxy.ktx.AppLanguage.ENGLISH,
-                    )[index]
-                    appLanguage = value
-                    Settings.appLanguage = value
-                    // swap LocalContext (localized resources) under the tree —
-                    // in-place string swap, no activity recreate / flash
-                    onLanguageChanged?.invoke()
-                },
-            )
-        }
-
         DockScrollBottomSpacer()
     }
 }
@@ -628,9 +570,6 @@ fun DataBackupSettingsPage() {
             } ?: error("openInputStream")
             val payload = SettingsBackup.decode(text)
             appViewModel.applyLocalBackup(payload)
-            Accents.select(payload.accentId)
-            onThemeChanged?.invoke()
-            onLanguageChanged?.invoke()
             UpdateWorker.reschedule(context)
             backupMessage = context.getString(R.string.settings_backup_import_ok)
         }.onFailure {
@@ -1298,88 +1237,6 @@ private fun PrefNavRow(
         }
         if (onClick != null) {
             Text("›", color = colors.textTertiary, fontSize = 20.sp)
-        }
-    }
-}
-
-/** Macaron accent dots; the selected one grows and gains a ring. */
-@Composable
-private fun PrefSwatchRow(title: String, help: String? = null) {
-    val colors = LocalInterstellarColors.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        MxTitleWithHelp(
-            title = title,
-            help = help,
-            color = colors.text,
-            fontSize = 15.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Accents.presets.forEach { preset ->
-                AccentDot(
-                    preset = preset,
-                    selected = Accents.selectedId == preset.id,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AccentDot(preset: Accents.Preset, selected: Boolean, modifier: Modifier = Modifier) {
-    val colors = LocalInterstellarColors.current
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1f else 0.94f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
-        label = "accentDotScale",
-    )
-    val ringAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(160),
-        label = "accentDotRing",
-    )
-    val light = 0.2126f * colors.bg.red + 0.7152f * colors.bg.green + 0.0722f * colors.bg.blue > 0.5f
-    Box(
-        modifier = modifier
-            .clickable { Accents.select(preset.id) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .graphicsLayer { alpha = ringAlpha }
-                        .clip(CircleShape)
-                        .border(1.6.dp, colors.textTertiary, CircleShape),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
-                        }
-                        .clip(CircleShape)
-                        .background(if (light) preset.light else preset.dark),
-                )
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                androidx.compose.ui.res.stringResource(preset.labelRes),
-                color = if (selected) colors.text else colors.textTertiary,
-                fontSize = 11.sp,
-                maxLines = 1,
-            )
         }
     }
 }

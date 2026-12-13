@@ -5,7 +5,6 @@ import android.service.quicksettings.TileService
 import com.interstellar.proxy.data.ConfigStore
 import com.interstellar.proxy.data.Settings
 import com.interstellar.proxy.data.StatusCopyTemplates
-import com.interstellar.proxy.ktx.wrapAppLocale
 
 /**
  * Quick-settings tile: one-tap VPN toggle.
@@ -14,7 +13,7 @@ import com.interstellar.proxy.ktx.wrapAppLocale
 class QuickTileService : TileService() {
 
     override fun attachBaseContext(base: android.content.Context?) {
-        super.attachBaseContext(base?.wrapAppLocale())
+        super.attachBaseContext(base)
     }
 
     override fun onStartListening() {

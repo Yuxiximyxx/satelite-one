@@ -81,9 +81,6 @@
     <string name="probe_all_failed">All probe endpoints failed</string>
 
     <!-- language setting -->
-    <string name="settings_language_title">Language</string>
-    <string name="settings_language_desc">UI display language</string>
-    <string name="settings_language_system">System</string>
     <string name="settings_theme_system">Follow system</string>
 
     <!-- view-model messages -->
@@ -149,13 +146,6 @@
     <string name="update_check_failed">Update check failed</string>
 
     <!-- accent names -->
-    <string name="accent_miuix">MIUIX Blue</string>
-    <string name="accent_mint">Mint</string>
-    <string name="accent_sky">Sky</string>
-    <string name="accent_taro">Taro</string>
-    <string name="accent_peach">Peach</string>
-    <string name="accent_milk">Milk Orange</string>
-    <string name="accent_lake">Lake</string>
     <string name="dash_monitor">Monitor</string>
     <string name="dash_testing">Testing</string>
     <string name="dash_timeout">Timeout</string>
@@ -339,14 +329,18 @@
     <string name="settings_subpage_rules">Routing rules</string>
     <string name="settings_subpage_dns">DNS overrides</string>
     <string name="settings_subpage_proxy">Routing settings</string>
-    <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_frequent">Frequent</string>
     <string name="settings_section_categories">Categories</string>
     <string name="settings_cat_connection_core">Connection &amp; core</string>
     <string name="settings_cat_data_backup">Data &amp; backup</string>
     <string name="settings_cat_security_lock">Security &amp; app lock</string>
-        <string name="settings_group_connection">Connection</string>
-    <string name="settings_group_appearance_language">Appearance &amp; language</string>
+        <string name="settings_group_interface">Interface</string>
+    <string name="settings_group_dock">Bottom bar</string>
+    <string name="settings_glass_title">Glass texture</string>
+    <string name="settings_glass_desc">Glass layers across the app (bottom bar, dialogs, capsule rows) show frosted glass; turn off for solid opaque surfaces with no blur</string>
+    <string name="settings_floating_dock_title">Floating bottom bar</string>
+    <string name="settings_floating_dock_desc">Turn off to dock the bottom bar flush with the screen bottom</string>
+    <string name="settings_group_connection">Connection</string>
     <string name="settings_group_data_security">Data &amp; security</string>
     <string name="settings_group_notifications">Notifications &amp; diagnostics</string>
 <string name="settings_cat_advanced">Notifications &amp; diagnostics</string>
@@ -358,8 +352,6 @@
     <string name="settings_hero_style_desc">Style of the home connect icon</string>
     <string name="settings_hero_smiley">Smiley</string>
     <string name="settings_hero_orbit">Orbit</string>
-    <string name="settings_accent_title">Accent color</string>
-    <string name="settings_accent_desc">Macaron palette; the whole UI re-skins with it</string>
     <string name="settings_section_split">Routing</string>
     <string name="settings_per_app_title">App proxy</string>
     <string name="settings_per_app_desc">Whitelist / blacklist controls which apps go through the proxy</string>

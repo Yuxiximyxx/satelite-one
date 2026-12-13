@@ -24,7 +24,7 @@ object XrayConfigBuilder {
     /** Localized via the live app locale; plain English under JVM unit tests. */
     private fun str(id: Int, vararg formatArgs: Any): String = runCatching {
         val app = com.interstellar.proxy.InterstellarApplication.application
-        com.interstellar.proxy.ktx.AppLanguage.getString(app, id, *formatArgs)
+        app.getString(id, *formatArgs)
     }.getOrElse {
         when (id) {
             com.interstellar.proxy.R.string.xray_skipped_nodes ->

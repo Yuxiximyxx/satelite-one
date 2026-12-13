@@ -121,6 +121,22 @@ fun Modifier.liquidGlass(
 }
 
 /**
+ * 非采样玻璃件填充色（搜索胶囊/筛选胶囊/迷你条同口径）：
+ * 玻璃开时磨砂半透，玻璃关时（0.8.4 全局开关）实色表面色回退。
+ */
+@Composable
+fun glassFrostColor(): Color {
+    val scheme = MiuixTheme.colorScheme
+    if (!GlassDegrade.glassEnabled) return scheme.surfaceContainer
+    val dark = scheme.surfaceContainer.luminance() < 0.5f
+    return if (dark) {
+        Color(0xFF2A2A2C).copy(alpha = 0.78f)
+    } else {
+        Color(0xFFF2F2F7).copy(alpha = 0.82f)
+    }
+}
+
+/**
  * 拖拽形变状态：与 MagicCube GlassUi 的 DragDeformState 逐参数一致
  * （移植自 Marea / Kyant catalog 的 InteractiveHighlight 口径）——
  * 按下时 pressProgress 以 spring(0.5, 300) 涨到 1，拖动时记录指针
@@ -179,12 +195,10 @@ fun LiquidGlassSurface(
 ) {
     val scheme = MiuixTheme.colorScheme
     val dark = scheme.surfaceContainer.luminance() < 0.5f
-    // 磨砂填充：略透、与页面底色拉开
-    val frost = if (dark) {
-        Color(0xFF2A2A2C).copy(alpha = 0.78f)
-    } else {
-        Color(0xFFF2F2F7).copy(alpha = 0.82f)
-    }
+    // 磨砂填充：略透、与页面底色拉开；玻璃关时实色表面色回退
+    // （0.8.4 全局开关，全部玻璃层同口径）
+    val glassOn = GlassDegrade.glassEnabled
+    val frost = glassFrostColor()
     val shadowColor = if (dark) Color.Black.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.14f)
     val highlightTop = if (dark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.92f)
     val highlightBottom = if (dark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.08f)
@@ -199,8 +213,9 @@ fun LiquidGlassSurface(
         )
         .clip(shape)
         .background(frost, shape)
-        // 高光描边：上亮下弱，拉开反差
+        // 高光描边：上亮下弱，拉开反差（玻璃关时不画高光）
         .drawBehind {
+            if (!glassOn) return@drawBehind
             val stroke = 1.5.dp.toPx()
             val brush = Brush.verticalGradient(
                 0f to highlightTop,
@@ -230,7 +245,12 @@ fun LiquidGlassSurface(
         }
         .border(
             width = 0.5.dp,
-            color = if (dark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.65f),
+            color = when {
+                !glassOn && dark -> Color.White.copy(alpha = 0.10f)
+                !glassOn -> Color.Black.copy(alpha = 0.07f)
+                dark -> Color.White.copy(alpha = 0.12f)
+                else -> Color.White.copy(alpha = 0.65f)
+            },
             shape = shape,
         )
 
@@ -251,8 +271,8 @@ fun LiquidGlassSurface(
     val animationScope = rememberCoroutineScope()
     val deform = remember(animationScope) { DragDeformState(animationScope) }
     val currentOnClick by rememberUpdatedState(onClick)
-    // 减弱动态（§6.9）：形变层恒等，按下不放大拉伸、点击照常
-    val reduceMotion = GlassDegrade.reduceMotion
+    // 减弱动态（§6.9）/ 玻璃关：形变层恒等，按下不放大拉伸、点击照常
+    val reduceMotion = GlassDegrade.reduceMotion || !glassOn
     val deformLayer: GraphicsLayerScope.() -> Unit = {
         if (!reduceMotion) {
         val width = size.width

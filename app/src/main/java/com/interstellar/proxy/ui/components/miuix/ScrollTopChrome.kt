@@ -1,5 +1,6 @@
 package com.interstellar.proxy.ui.components.miuix
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -119,24 +120,36 @@ fun ScrollTopChrome(
                 .hazeSource(hazeState),
         )
         if (bandActive) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .zIndex(2f)
-                    .height(with(density) { chromeHeightPx.toDp() })
-                    .graphicsLayer {
-                        alpha = (
-                            maxOf(scrollPx.floatValue, externalScrollPx?.invoke() ?: 0f) / fadePx
-                            ).coerceIn(0f, 1f)
-                    }
-                    .hazeEffect(state = hazeState, style = style) {
-                        progressive = HazeProgressive.verticalGradient(
-                            startIntensity = 1f,
-                            endIntensity = 0f,
-                        )
-                    },
-            )
+            val bandAlpha = (
+                maxOf(scrollPx.floatValue, externalScrollPx?.invoke() ?: 0f) / fadePx
+                ).coerceIn(0f, 1f)
+            if (com.interstellar.proxy.ui.components.glass.GlassDegrade.glassEnabled) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .zIndex(2f)
+                        .height(with(density) { chromeHeightPx.toDp() })
+                        .graphicsLayer { alpha = bandAlpha }
+                        .hazeEffect(state = hazeState, style = style) {
+                            progressive = HazeProgressive.verticalGradient(
+                                startIntensity = 1f,
+                                endIntensity = 0f,
+                            )
+                        },
+                )
+            } else {
+                // 玻璃关（0.8.4 全局开关）：顶栏带实色表面色渐显，
+                // 无模糊，标题可读性不变
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .zIndex(2f)
+                        .height(with(density) { chromeHeightPx.toDp() })
+                        .background(scheme.surface.copy(alpha = bandAlpha)),
+                )
+            }
         }
         Column(
             modifier = Modifier

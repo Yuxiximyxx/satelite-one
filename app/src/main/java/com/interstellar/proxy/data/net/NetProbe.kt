@@ -142,7 +142,7 @@ object NetProbe {
             }
         }.map { it.await() }.firstOrNull { it != null }
         winner ?: error(
-            com.interstellar.proxy.ktx.AppLanguage.getString(InterstellarApplication.application, com.interstellar.proxy.R.string.probe_all_failed),
+            InterstellarApplication.application.getString(com.interstellar.proxy.R.string.probe_all_failed),
         )
     }
 

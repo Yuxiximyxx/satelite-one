@@ -1,7 +1,6 @@
 package com.interstellar.proxy.ui.pages
 
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.ui.graphics.luminance
 import com.interstellar.proxy.ui.components.glass.GlassDegrade
 import com.interstellar.proxy.ui.components.glass.BackToTopButton
 import com.interstellar.proxy.ui.components.glass.FloatingFilterChips
@@ -1259,11 +1258,7 @@ private fun NodeSearchRow(
                 .height(48.dp)
                 .clip(searchShape)
                 .background(
-                    if (MiuixTheme.colorScheme.surfaceContainer.luminance() < 0.5f) {
-                        Color(0xFF2A2A2C).copy(alpha = 0.78f)
-                    } else {
-                        Color(0xFFF2F2F7).copy(alpha = 0.82f)
-                    },
+                    com.interstellar.proxy.ui.components.glass.glassFrostColor(),
                 )
                 .border(
                     1.dp,

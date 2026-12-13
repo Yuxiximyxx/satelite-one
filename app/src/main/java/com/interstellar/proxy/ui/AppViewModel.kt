@@ -87,10 +87,10 @@ data class UiToast(val text: String, val kind: Kind) {
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Localized string following the CURRENT language (live, no restart needed). */
     private fun str(@androidx.annotation.StringRes id: Int): String =
-        com.interstellar.proxy.ktx.AppLanguage.getString(getApplication(), id)
+        getApplication().getString(id)
 
     private fun str(@androidx.annotation.StringRes id: Int, vararg formatArgs: Any): String =
-        com.interstellar.proxy.ktx.AppLanguage.getString(getApplication(), id, *formatArgs)
+        getApplication().getString(id, *formatArgs)
 
     private val _status = MutableStateFlow(Status.Stopped)
     val status: StateFlow<Status> = _status
@@ -1966,10 +1966,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyLocalBackup(payload: com.interstellar.proxy.data.SettingsBackup.Payload) {
-        // 外观跟随系统（0.6.0），备份里的 themeMode 忽略
-        Settings.accentId = payload.accentId
+        // 外观/语言跟随系统、主题色固定 MIUIX 蓝（0.8.4），
+        // 备份里的 themeMode/accentId/appLanguage 旧值忽略
         Settings.heroStyle = payload.heroStyle
-        Settings.appLanguage = payload.appLanguage
         Settings.dynamicNotification = payload.dynamicNotification
         Settings.notificationTitleTemplate = payload.notificationTitleTemplate
         Settings.notificationBodyTemplate = payload.notificationBodyTemplate

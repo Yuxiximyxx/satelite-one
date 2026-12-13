@@ -81,9 +81,6 @@
     <string name="probe_all_failed">所有探测端点均失败</string>
 
     <!-- language setting -->
-    <string name="settings_language_title">语言</string>
-    <string name="settings_language_desc">切换界面显示语言</string>
-    <string name="settings_language_system">系统</string>
     <string name="settings_theme_system">跟随系统</string>
 
     <!-- view-model messages -->
@@ -149,13 +146,6 @@
     <string name="update_check_failed">检查更新失败</string>
 
     <!-- accent names -->
-    <string name="accent_miuix">MIUIX蓝</string>
-    <string name="accent_mint">薄荷</string>
-    <string name="accent_sky">天蓝</string>
-    <string name="accent_taro">香芋</string>
-    <string name="accent_peach">蜜桃</string>
-    <string name="accent_milk">奶橙</string>
-    <string name="accent_lake">湖青</string>
     <string name="dash_monitor">监控</string>
     <string name="dash_testing">测速中</string>
     <string name="dash_timeout">超时</string>
@@ -340,14 +330,18 @@
     <string name="settings_subpage_rules">路由规则</string>
     <string name="settings_subpage_dns">DNS 解析</string>
     <string name="settings_subpage_proxy">路由设置</string>
-    <string name="settings_section_appearance">外观</string>
     <string name="settings_section_frequent">常用</string>
     <string name="settings_section_categories">分类</string>
     <string name="settings_cat_connection_core">连接与内核</string>
     <string name="settings_cat_data_backup">数据与备份</string>
     <string name="settings_cat_security_lock">安全与应用锁</string>
-        <string name="settings_group_connection">连接</string>
-    <string name="settings_group_appearance_language">外观与语言</string>
+        <string name="settings_group_interface">界面</string>
+    <string name="settings_group_dock">底栏</string>
+    <string name="settings_glass_title">玻璃质感</string>
+    <string name="settings_glass_desc">全应用玻璃层（底栏、弹窗、胶囊行等）透出毛玻璃；关掉后全部变实色不透明、无模糊</string>
+    <string name="settings_floating_dock_title">悬浮底栏</string>
+    <string name="settings_floating_dock_desc">关掉后底栏贴在屏幕底部、不再悬浮</string>
+    <string name="settings_group_connection">连接</string>
     <string name="settings_group_data_security">数据与安全</string>
     <string name="settings_group_notifications">通知与诊断</string>
 <string name="settings_cat_advanced">通知与诊断</string>
@@ -359,8 +353,6 @@
     <string name="settings_hero_style_desc">首页连接图标的样式</string>
     <string name="settings_hero_smiley">笑脸</string>
     <string name="settings_hero_orbit">轨道</string>
-    <string name="settings_accent_title">主题色</string>
-    <string name="settings_accent_desc">马卡龙色板,整套界面随之换肤</string>
     <string name="settings_section_split">分流</string>
     <string name="settings_per_app_title">应用分流</string>
     <string name="settings_per_app_desc">白名单 / 黑名单控制哪些应用走代理</string>

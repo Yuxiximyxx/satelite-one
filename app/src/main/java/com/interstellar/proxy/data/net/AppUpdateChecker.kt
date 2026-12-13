@@ -98,9 +98,9 @@ object AppUpdateChecker {
                 val tag = client.newCall(request).execute().use { response ->
                     if (!response.isRedirect) error("HTTP ${response.code}")
                     val location = response.header("Location")
-                        ?: error(com.interstellar.proxy.ktx.AppLanguage.getString(InterstellarApplication.application, com.interstellar.proxy.R.string.update_no_location))
+                        ?: error(InterstellarApplication.application.getString(com.interstellar.proxy.R.string.update_no_location))
                     extractTag(location)
-                        ?: error(com.interstellar.proxy.ktx.AppLanguage.getString(InterstellarApplication.application, com.interstellar.proxy.R.string.update_no_tag))
+                        ?: error(InterstellarApplication.application.getString(com.interstellar.proxy.R.string.update_no_tag))
                 }
                 return@withContext tag
             } catch (e: Exception) {
@@ -108,7 +108,7 @@ object AppUpdateChecker {
             }
         }
         throw lastError ?: IllegalStateException(
-            com.interstellar.proxy.ktx.AppLanguage.getString(InterstellarApplication.application, com.interstellar.proxy.R.string.update_check_failed),
+            InterstellarApplication.application.getString(com.interstellar.proxy.R.string.update_check_failed),
         )
     }
 }

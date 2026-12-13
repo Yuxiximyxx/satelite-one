@@ -64,10 +64,12 @@ object SettingsBackup {
             mixSubscriptionUrls = Settings.mixSubscriptionIds.mapNotNull { idToUrl[it] }.distinct(),
             simpleRules = SimpleRulesStore.rules.toList(),
             dnsOverrides = DnsOverridesStore.entries.toList(),
-            themeMode = "system", // 0.6.0 起外观跟随系统，旧备份值忽略
-            accentId = Settings.accentId,
+            // 0.8.4 起外观/语言跟随系统、主题色固定 MIUIX 蓝；
+            // 三字段保留仅为旧备份可解码，导出恒默认值、导入忽略
+            themeMode = "system",
+            accentId = "miuix",
             heroStyle = Settings.heroStyle,
-            appLanguage = Settings.appLanguage,
+            appLanguage = "system",
             dynamicNotification = Settings.dynamicNotification,
             notificationTitleTemplate = Settings.notificationTitleTemplate,
             notificationBodyTemplate = Settings.notificationBodyTemplate,

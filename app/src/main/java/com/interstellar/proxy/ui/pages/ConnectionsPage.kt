@@ -35,7 +35,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -153,7 +152,6 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
                 }
                 Spacer(Modifier.height(12.dp))
                 // 悬浮搜索胶囊形态（§6.1 第 12 项）：全圆角磨砂 + 细描边
-                val dark = scheme.surfaceContainer.luminance() < 0.5f
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -161,8 +159,7 @@ fun ConnectionsPage(viewModel: ConnectionsViewModel, appViewModel: AppViewModel)
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
-                            if (dark) androidx.compose.ui.graphics.Color(0xFF2A2A2C).copy(alpha = 0.78f)
-                            else androidx.compose.ui.graphics.Color(0xFFF2F2F7).copy(alpha = 0.82f),
+                            com.interstellar.proxy.ui.components.glass.glassFrostColor(),
                         )
                         .border(
                             1.dp,

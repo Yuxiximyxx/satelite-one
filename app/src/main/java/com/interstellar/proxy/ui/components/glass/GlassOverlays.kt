@@ -58,17 +58,40 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.roundToInt
 
 /**
- * 降级状态（规范 §6.9，0.6.0 补齐）：省电模式关色散/高光降档，
- * 减弱动态（ANIMATOR_DURATION_SCALE=0）停形变与自动横滚动画。
- * 宿主 ON_RESUME 时 [refresh] 重读；状态为 Compose state，变化即重组。
- * 星际无「玻璃质感」开关，本版以省电/减弱动态两条自动路径落地，
- * 新浮层另备实色回退形态（磨砂填充本身即非采样回退口径 §6.2）。
+ * 玻璃与底栏形态状态（规范 §6.9 降级 + §4.1 界面开关）：
+ * 省电模式关色散/高光降档，减弱动态（ANIMATOR_DURATION_SCALE=0）
+ * 停形变与自动横滚动画，宿主 ON_RESUME 时 [refresh] 重读；
+ * 「玻璃质感」「悬浮底栏」两开关（0.8.4 补齐，与魔方同口径）
+ * 落盘 Settings、Compose state 驱动即时重组：玻璃关时全部玻璃
+ * 层实色回退，悬浮底栏关时底栏贴底通栏（双态）。
  */
 object GlassDegrade {
     var powerSave by mutableStateOf(false)
         private set
     var reduceMotion by mutableStateOf(false)
         private set
+
+    /** 玻璃质感（全局）：关掉后全部玻璃层实色不透明、无模糊。 */
+    var glassEnabled by mutableStateOf(
+        com.interstellar.proxy.data.Settings.glassEnabled,
+    )
+        private set
+
+    /** 悬浮底栏：关掉后底栏贴底通栏、不悬浮。 */
+    var floatingDock by mutableStateOf(
+        com.interstellar.proxy.data.Settings.floatingDockEnabled,
+    )
+        private set
+
+    fun setGlassEnabled(enabled: Boolean) {
+        glassEnabled = enabled
+        com.interstellar.proxy.data.Settings.glassEnabled = enabled
+    }
+
+    fun setFloatingDock(enabled: Boolean) {
+        floatingDock = enabled
+        com.interstellar.proxy.data.Settings.floatingDockEnabled = enabled
+    }
 
     fun refresh(context: Context) {
         powerSave = runCatching {
@@ -241,8 +264,7 @@ fun FloatingFilterChips(
                     .clip(shape)
                     .background(
                         if (selected) scheme.primary
-                        else if (dark) Color(0xFF2A2A2C).copy(alpha = 0.78f)
-                        else Color(0xFFF2F2F7).copy(alpha = 0.82f),
+                        else glassFrostColor(),
                         shape,
                     )
                     .then(

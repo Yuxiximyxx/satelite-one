@@ -181,8 +181,9 @@ private fun GlassOverlayPanel(
                     start = 16.dp,
                     end = 16.dp,
                     top = 24.dp,
-                    // 抬出悬浮底栏：导航 inset + 栏高68 + 距底16 + 间隙16
-                    bottom = navBottom + 100.dp,
+                    // 抬出底栏：悬浮形态导航 inset + 栏高68 + 距底16
+                    // + 间隙16；贴底通栏形态导航 inset + 条目高64 + 间隙16
+                    bottom = navBottom + if (GlassDegrade.floatingDock) 100.dp else 80.dp,
                 )
                 // 面板封顶屏高约 75%（0.8.2），底锚不顶状态栏；
                 // 内容超高由 MxBottomSheet 内滚承接
@@ -208,7 +209,8 @@ private fun GlassOverlayPanel(
                     spotColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
                 )
                 .then(
-                    if (backdrop != null) {
+                    // 玻璃关时实色回退（0.8.4 全局开关），不采样
+                    if (backdrop != null && GlassDegrade.glassEnabled) {
                         Modifier.liquidGlass(backdrop, shape, liquidGlassTint())
                     } else {
                         Modifier.background(scheme.surfaceContainer, shape)

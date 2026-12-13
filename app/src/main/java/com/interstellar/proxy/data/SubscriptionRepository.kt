@@ -21,10 +21,10 @@ object SubscriptionRepository {
 
     /** Localized string following the CURRENT language (live, no restart needed). */
     private fun str(id: Int): String =
-        com.interstellar.proxy.ktx.AppLanguage.getString(InterstellarApplication.application, id)
+        InterstellarApplication.application.getString(id)
 
     private fun str(id: Int, vararg formatArgs: Any): String =
-        com.interstellar.proxy.ktx.AppLanguage.getString(InterstellarApplication.application, id, *formatArgs)
+        InterstellarApplication.application.getString(id, *formatArgs)
 
     private val json = Json {
         ignoreUnknownKeys = true

@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.toArgb
 /**
  * "Aerospace glass + mission console" design language, ported from
  * satelite-proxy: a deep-space blue base with translucent glass surfaces,
- * one macaron accent re-skinning the whole UI, and semantic colors that
- * never follow the accent (down=green, up=red, warning gold, danger orange).
+ * fixed MIUIX blue primary, and semantic colors that never follow it
+ * (down=green, up=red, warning gold, danger orange).
  *
  * Field names kept from the previous interstellar system so existing
  * screens restyle automatically; new glass tokens extend it.
@@ -33,7 +33,7 @@ data class InterstellarColors(
     val surfaceHigh: Color,   // elevated glass: segment thumb, pressed states
     val panelSolid: Color,    // opaque panel for modals & menus
     val border: Color,        // hairline glass border
-    val primary: Color,       // accent (macaron preset)
+    val primary: Color,       // MIUIX 蓝（固定）
     val primaryHover: Color,
     val primaryMuted: Color,
     val primaryGlow: Color,
@@ -55,8 +55,10 @@ data class InterstellarColors(
     val iconRed: Color,
 )
 
-fun interstellarColors(dark: Boolean, accentId: String?): InterstellarColors {
-    val primary = Accents.normalizeForTheme(Accents.current(dark), dark)
+fun interstellarColors(dark: Boolean): InterstellarColors {
+    // 主题色固定 MIUIX 蓝（0.8.4 删主题色选择，只留默认一套；
+    // 色值与 miuix 库 primary 原值一致：浅 #3482FF / 深 #277AF7）
+    val primary = if (dark) Color(0xFF277AF7) else Color(0xFF3482FF)
     val onPrimary = if (0.2126f * primary.red + 0.7152f * primary.green + 0.0722f * primary.blue >= 0.45f) {
         Color(0xFF0A1210)
     } else {
@@ -129,12 +131,11 @@ fun interstellarColors(dark: Boolean, accentId: String?): InterstellarColors {
     }
 }
 
-val LocalInterstellarColors = staticCompositionLocalOf { interstellarColors(dark = true, accentId = null) }
+val LocalInterstellarColors = staticCompositionLocalOf { interstellarColors(dark = true) }
 
 @Composable
 fun InterstellarTheme(
     themeMode: String = "system", // system | light | dark
-    accentId: String? = null,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -168,7 +169,7 @@ fun InterstellarTheme(
         }
     }
 
-    val target = interstellarColors(dark, accentId)
+    val target = interstellarColors(dark)
     val animated = InterstellarColors(
         bg = animateC(target.bg), bgDeep = animateC(target.bgDeep),
         text = animateC(target.text), textSecondary = animateC(target.textSecondary),

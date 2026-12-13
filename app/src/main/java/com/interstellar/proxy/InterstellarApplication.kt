@@ -11,7 +11,6 @@ import androidx.core.content.getSystemService
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.SetupOptions
 import com.interstellar.proxy.data.RulesStore
-import com.interstellar.proxy.ktx.wrapAppLocale
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -20,9 +19,7 @@ import java.util.Locale
 
 class InterstellarApplication : Application() {
     override fun attachBaseContext(base: Context?) {
-        // wrap BEFORE super so every getString on the application context is
-        // localized; AppLanguage reads settings.properties off `base` itself
-        super.attachBaseContext(base?.wrapAppLocale())
+        super.attachBaseContext(base)
         application = this
     }
 
@@ -33,14 +30,7 @@ class InterstellarApplication : Application() {
         // a first touch from a coroutine IO thread aborts the whole VM
         runCatching { com.interstellar.proxy.core.TProxyService.preload() }
 
-        // pinned language also drives JVM-default formatting / libbox messages
-        val pinnedTag = com.interstellar.proxy.data.Settings.appLanguage
-            .takeIf { it != com.interstellar.proxy.ktx.AppLanguage.SYSTEM }
-        if (pinnedTag != null) {
-            // NB: android's java.util.Locale only has the singular forLanguageTag
-            runCatching { Locale.setDefault(Locale.forLanguageTag(pinnedTag)) }
-        }
-
+        // 语言跟随系统（0.8.4 删应用内语言设置，旧 appLanguage 值忽略）
         runCatching {
             Libbox.setLocale(Locale.getDefault().toLanguageTag())
         }
