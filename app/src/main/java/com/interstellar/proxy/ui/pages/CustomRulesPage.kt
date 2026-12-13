@@ -264,6 +264,43 @@ private fun RuleEditorSheet(
         show = show,
         onDismissRequest = onDismiss,
         title = title,
+        actions = {
+            MxDialogActions {
+                MxButton(
+                    text = stringResource(R.string.rules_cancel),
+                    style = MxButtonStyle.Secondary,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                MxButton(
+                    text = stringResource(R.string.rules_save),
+                    style = MxButtonStyle.Primary,
+                    enabled = domain.isNotBlank() &&
+                        (actions[actionIndex] != SimpleRouteRule.Action.NODE || nodeId.isNotBlank()),
+                    onClick = {
+                        onSave(
+                            SimpleRouteRule(
+                                id = initial?.id ?: com.interstellar.proxy.data.SimpleRulesStore.newId(),
+                                domain = domain,
+                                action = actions[actionIndex],
+                                nodeId = nodeId.takeIf { it.isNotBlank() },
+                                enabled = initial?.enabled ?: true,
+                            ),
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            if (initial != null && onDelete != null) {
+                Spacer(Modifier.height(12.dp))
+                MxButton(
+                    text = stringResource(R.string.subs_delete),
+                    style = MxButtonStyle.Danger,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onDelete,
+                )
+            }
+        },
     ) {
         Column(
             modifier = Modifier
@@ -337,41 +374,6 @@ private fun RuleEditorSheet(
 
             Spacer(Modifier.height(16.dp))
 
-            MxDialogActions {
-                MxButton(
-                    text = stringResource(R.string.rules_cancel),
-                    style = MxButtonStyle.Secondary,
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                )
-                MxButton(
-                    text = stringResource(R.string.rules_save),
-                    style = MxButtonStyle.Primary,
-                    enabled = domain.isNotBlank() &&
-                        (actions[actionIndex] != SimpleRouteRule.Action.NODE || nodeId.isNotBlank()),
-                    onClick = {
-                        onSave(
-                            SimpleRouteRule(
-                                id = initial?.id ?: com.interstellar.proxy.data.SimpleRulesStore.newId(),
-                                domain = domain,
-                                action = actions[actionIndex],
-                                nodeId = nodeId.takeIf { it.isNotBlank() },
-                                enabled = initial?.enabled ?: true,
-                            ),
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (initial != null && onDelete != null) {
-                Spacer(Modifier.height(12.dp))
-                MxButton(
-                    text = stringResource(R.string.subs_delete),
-                    style = MxButtonStyle.Danger,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = onDelete,
-                )
-            }
         }
     }
 }

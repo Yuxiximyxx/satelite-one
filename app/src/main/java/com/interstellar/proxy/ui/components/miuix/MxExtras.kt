@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -198,6 +199,13 @@ fun MxHelpIcon(
         kind = GlassOverlayKind.Dialog,
         onDismissRequest = { show = false },
     ) {
+        // 面板封顶屏高约 75%（规范 §5，0.8.3）：标题固定、
+        // 正文内滚动；长说明（如多条操作步骤）滚动查看，
+        // 不许撑满全屏。扣除上下内边距 36 + 标题行约 29 +
+        // 标题正文间距 8。
+        val bodyMaxHeight = (
+            LocalConfiguration.current.screenHeightDp.dp * 0.75f - 73.dp
+            ).coerceAtLeast(160.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -216,7 +224,7 @@ fun MxHelpIcon(
                 color = scheme.onSurfaceVariantSummary,
                 modifier = Modifier
                     .padding(top = 8.dp)
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = bodyMaxHeight)
                     .verticalScroll(rememberScrollState()),
             )
         }

@@ -146,13 +146,11 @@ private fun GlassOverlayPanel(
     // 两边同为黑0.36（深浅模式一致），0.8.2 对齐统一。
     val shape = RoundedCornerShape(28.dp)
     val dark = scheme.surfaceContainer.luminance() < 0.5f
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { alpha = progress.value },
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
         // 压暗幕：点幕关闭；其下玻璃层（底栏/胶囊）被压暗、
-        // 不参与采样（采样源只有内容层）
+        // 不参与采样（采样源只有内容层）。压暗幕不做动画、
+        // 直接出现/消失（规范 §5，2026-12-13 小乐定，以星际
+        // 为准）；进场淡入只作用于面板本身，不带压暗幕。
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -169,6 +167,12 @@ private fun GlassOverlayPanel(
                 .fillMaxWidth()
                 .imePadding()
                 .padding(horizontal = 24.dp, vertical = 24.dp)
+                // 面板封顶屏高约 75%（规范 §5，0.8.3），标题
+                // 固定、正文内滚、按钮固定由 MxDialog/MxHelpIcon
+                // 内部结构承接；此处是宿主层兜底守卫
+                .heightIn(
+                    max = LocalConfiguration.current.screenHeightDp.dp * 0.75f,
+                )
             GlassOverlayKind.BottomSheet -> Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -189,6 +193,7 @@ private fun GlassOverlayPanel(
         Box(
             modifier = panelModifier
                 .graphicsLayer {
+                    alpha = progress.value
                     if (!GlassDegrade.reduceMotion) {
                         val scale = 0.92f + 0.08f * progress.value
                         scaleX = scale

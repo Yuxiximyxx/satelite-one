@@ -695,28 +695,7 @@ fun DataBackupSettingsPage() {
                 show = true,
                 onDismissRequest = { if (!busy) showWebdav = false },
                 title = stringResource(R.string.settings_webdav_title),
-            ) {
-                MxTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = stringResource(R.string.settings_webdav_url),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                MxTextField(
-                    value = user,
-                    onValueChange = { user = it },
-                    label = stringResource(R.string.settings_webdav_user),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                MxTextField(
-                    value = pass,
-                    onValueChange = { pass = it },
-                    label = stringResource(R.string.settings_webdav_password),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
+        actions = {
                 // 标准对话框钮行（§7.3）：旧版是裸文字「保存/上传/下载」约 35dp、且无取消钮
                 MxDialogActions {
                     MxButton(
@@ -809,6 +788,29 @@ fun DataBackupSettingsPage() {
                         },
                     )
                 }
+        },
+            ) {
+                MxTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    label = stringResource(R.string.settings_webdav_url),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                MxTextField(
+                    value = user,
+                    onValueChange = { user = it },
+                    label = stringResource(R.string.settings_webdav_user),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                MxTextField(
+                    value = pass,
+                    onValueChange = { pass = it },
+                    label = stringResource(R.string.settings_webdav_password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
             }
         }
         backupMessage?.let { msg ->
@@ -965,6 +967,41 @@ fun AdvancedSettingsPage(
                     show = true,
                     onDismissRequest = { editingTpl = null },
                     title = editTitle,
+                    actions = {
+                        MxDialogActions {
+                            MxButton(
+                                text = stringResource(R.string.subs_cancel),
+                                modifier = Modifier.weight(1f),
+                                onClick = { editingTpl = null },
+                            )
+                            MxButton(
+                                text = stringResource(R.string.subs_save),
+                                style = MxButtonStyle.Primary,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    when (editKey) {
+                                        "title" -> {
+                                            titleTpl = draft
+                                            Settings.notificationTitleTemplate = draft
+                                        }
+                                        "body" -> {
+                                            bodyTpl = draft
+                                            Settings.notificationBodyTemplate = draft
+                                        }
+                                        "tileLabel" -> {
+                                            tileLabelTpl = draft
+                                            Settings.tileLabelTemplate = draft
+                                        }
+                                        else -> {
+                                            tileSubtitleTpl = draft
+                                            Settings.tileSubtitleTemplate = draft
+                                        }
+                                    }
+                                    editingTpl = null
+                                },
+                            )
+                        }
+                    },
                 ) {
                     MxTextField(
                         value = draft,
@@ -973,44 +1010,9 @@ fun AdvancedSettingsPage(
                         singleLine = editKey != "body",
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(12.dp))
-                    MxDialogActions {
-                        MxButton(
-                            text = stringResource(R.string.subs_cancel),
-                            modifier = Modifier.weight(1f),
-                            onClick = { editingTpl = null },
-                        )
-                        MxButton(
-                            text = stringResource(R.string.subs_save),
-                            style = MxButtonStyle.Primary,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                when (editKey) {
-                                    "title" -> {
-                                        titleTpl = draft
-                                        Settings.notificationTitleTemplate = draft
-                                    }
-                                    "body" -> {
-                                        bodyTpl = draft
-                                        Settings.notificationBodyTemplate = draft
-                                    }
-                                    "tileLabel" -> {
-                                        tileLabelTpl = draft
-                                        Settings.tileLabelTemplate = draft
-                                    }
-                                    else -> {
-                                        tileSubtitleTpl = draft
-                                        Settings.tileSubtitleTemplate = draft
-                                    }
-                                }
-                                editingTpl = null
-                            },
-                        )
-                    }
                 }
             }
         }
-
         Spacer(Modifier.height(16.dp))
 
         // ---- 诊断 ----

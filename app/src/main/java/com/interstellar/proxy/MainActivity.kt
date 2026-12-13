@@ -537,7 +537,7 @@ fun AppRoot(
             is ImportOffer.Candidate.Text -> stringResource(R.string.import_offer_text_summary)
             null -> null
         },
-    ) {
+        actions = {
         MxDialogActions {
             MxButton(
                 text = stringResource(R.string.import_offer_dismiss),
@@ -559,6 +559,8 @@ fun AppRoot(
                 },
             )
         }
+        },
+    ) {
     }
     // 玻璃 Toast 宿主（§6.10）：最外层浮层、录制子树之外；
     // 一级页停底栏上方 12dp，子页停导航 inset 上方 16dp。

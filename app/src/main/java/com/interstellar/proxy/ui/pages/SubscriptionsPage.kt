@@ -254,7 +254,7 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
         onDismissRequest = { deleteTarget = null },
         title = stringResource(R.string.subs_delete_title),
         summary = pendingDelete?.let { stringResource(R.string.subs_delete_confirm, it.name) },
-    ) {
+        actions = {
         MxDialogActions {
             MxButton(
                 text = stringResource(R.string.subs_cancel),
@@ -271,6 +271,8 @@ fun SubscriptionsPage(viewModel: AppViewModel) {
                 },
             )
         }
+        },
+    ) {
     }
 
     if (showAdd) {
@@ -560,6 +562,21 @@ private fun EditSubscriptionDialog(
         show = true,
         onDismissRequest = onDismiss,
         title = stringResource(R.string.subs_edit_title),
+        actions = {
+            MxDialogActions {
+                MxButton(
+                    text = stringResource(R.string.subs_cancel),
+                    modifier = Modifier.weight(1f),
+                    onClick = onDismiss,
+                )
+                MxButton(
+                    text = stringResource(R.string.subs_save),
+                    style = MxButtonStyle.Primary,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSave(name, url) },
+                )
+            }
+        },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             MxTextField(
@@ -576,19 +593,6 @@ private fun EditSubscriptionDialog(
                 placeholder = stringResource(R.string.subs_field_url_optional),
             )
             Spacer(Modifier.height(16.dp))
-            MxDialogActions {
-                MxButton(
-                    text = stringResource(R.string.subs_cancel),
-                    modifier = Modifier.weight(1f),
-                    onClick = onDismiss,
-                )
-                MxButton(
-                    text = stringResource(R.string.subs_save),
-                    style = MxButtonStyle.Primary,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSave(name, url) },
-                )
-            }
         }
     }
 }

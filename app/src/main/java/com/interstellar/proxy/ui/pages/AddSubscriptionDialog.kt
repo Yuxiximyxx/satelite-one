@@ -84,6 +84,63 @@ fun AddSubscriptionDialog(
         show = show,
         onDismissRequest = { if (!loading) onDismiss() },
         title = stringResource(R.string.adddlg_title),
+        actions = {
+            if (mode == "scan") {
+                MxDialogActions {
+                    MxButton(
+                        text = stringResource(R.string.adddlg_cancel),
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss,
+                        enabled = !loading,
+                    )
+                }
+            } else {
+                val enabled = if (mode == "url") url.isNotBlank() else text.isNotBlank()
+                if (loading) {
+                    MxDialogActions {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(R.string.adddlg_importing),
+                                color = scheme.onSurfaceVariantSummary,
+                                fontSize = 13.sp,
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                size = 18.dp,
+                            )
+                        }
+                        MxButton(
+                            text = stringResource(R.string.adddlg_cancel),
+                            modifier = Modifier.weight(1f),
+                            onClick = onCancel,
+                        )
+                    }
+                } else {
+                    MxDialogActions {
+                        MxButton(
+                            text = stringResource(R.string.adddlg_cancel),
+                            modifier = Modifier.weight(1f),
+                            onClick = onDismiss,
+                        )
+                        MxButton(
+                            text = stringResource(R.string.adddlg_import),
+                            style = MxButtonStyle.Primary,
+                            modifier = Modifier.weight(1f),
+                            enabled = enabled,
+                            onClick = {
+                                if (enabled) {
+                                    if (mode == "url") onAddUrl(name, url) else onAddText(name, text)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             MxSegmented(
@@ -176,61 +233,6 @@ fun AddSubscriptionDialog(
                 )
             }
 
-            if (mode == "scan") {
-                MxDialogActions {
-                    MxButton(
-                        text = stringResource(R.string.adddlg_cancel),
-                        modifier = Modifier.weight(1f),
-                        onClick = onDismiss,
-                        enabled = !loading,
-                    )
-                }
-            } else {
-                val enabled = if (mode == "url") url.isNotBlank() else text.isNotBlank()
-                if (loading) {
-                    MxDialogActions {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                stringResource(R.string.adddlg_importing),
-                                color = scheme.onSurfaceVariantSummary,
-                                fontSize = 13.sp,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                size = 18.dp,
-                            )
-                        }
-                        MxButton(
-                            text = stringResource(R.string.adddlg_cancel),
-                            modifier = Modifier.weight(1f),
-                            onClick = onCancel,
-                        )
-                    }
-                } else {
-                    MxDialogActions {
-                        MxButton(
-                            text = stringResource(R.string.adddlg_cancel),
-                            modifier = Modifier.weight(1f),
-                            onClick = onDismiss,
-                        )
-                        MxButton(
-                            text = stringResource(R.string.adddlg_import),
-                            style = MxButtonStyle.Primary,
-                            modifier = Modifier.weight(1f),
-                            enabled = enabled,
-                            onClick = {
-                                if (enabled) {
-                                    if (mode == "url") onAddUrl(name, url) else onAddText(name, text)
-                                }
-                            },
-                        )
-                    }
-                }
-            }
         }
     }
 }
