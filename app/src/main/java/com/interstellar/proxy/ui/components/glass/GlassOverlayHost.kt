@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -172,6 +174,11 @@ private fun GlassOverlayPanel(
                     top = 24.dp,
                     // 抬出悬浮底栏：导航 inset + 栏高68 + 距底16 + 间隙16
                     bottom = navBottom + 100.dp,
+                )
+                // 面板封顶屏高约 75%（0.8.2），底锚不顶状态栏；
+                // 内容超高由 MxBottomSheet 内滚承接
+                .heightIn(
+                    max = LocalConfiguration.current.screenHeightDp.dp * 0.75f,
                 )
         }
         Box(

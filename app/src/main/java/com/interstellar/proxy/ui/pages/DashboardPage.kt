@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -141,8 +140,7 @@ fun DashboardPage(
     // 左右滑动切换 dock tab 的手势由 MainActivity 在 tab 根页统一挂载
     Box(modifier = Modifier.fillMaxSize()) {
         // ── 首页（0.7.0 按规范 §4.4 魔方首页版式重排）：左上大标题 +
-        // 右上玻璃圆钮；状态大卡（胶囊标签排 + 大字节点名 + 电源钮 +
-        // 水印）→ 并排数字卡 → 分组卡（流量 / 模式 / 核心与出口 / 订阅，
+        // 右上玻璃圆钮；状态大卡（胶囊标签排 + 大字节点名 + 电源钮）→ 并排数字卡 → 分组卡（流量 / 模式 / 核心与出口 / 订阅，
         // 组题蓝竖条）。启停入口仍为状态卡右侧圆形玻璃电源钮；顶栏渐进
         // 模糊走 ScrollTopChrome（0.5.32 定版不动，与其他页面共用）。
         // 布局按规范：内容边距 16、卡间隙 12、卡内边距 16，
@@ -197,20 +195,11 @@ fun DashboardPage(
                 // ── 状态大卡（规范 §4.4 / §9.2 悬浮液态玻璃）：顶部胶囊
                 // 标签排（版本 / 内核 / 路由模式，真数据）→ 左信息列
                 // （状态行圆点 + 已连接/未连接 → 大字节点名 → 协议 · 延迟）
-                // + 右电源钮（启停唯一入口），电源钮后低透明大号水印图标
-                // （先画、不可点，不遮挡点击，溢出由卡面 clip 裁掉）。
+                // + 右电源钮（启停唯一入口，只留一层玻璃圆钮，
+                // 不垫水印/背景层，0.8.2 真机反馈双层发脏）。
                 LiquidGlassStatusCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PowerSettingsNew,
-                        contentDescription = null,
-                        tint = colors.primary.copy(alpha = 0.07f),
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .offset(x = 32.dp)
-                            .size(128.dp),
-                    )
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
