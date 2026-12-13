@@ -76,7 +76,9 @@ fun CustomRulesPage(viewModel: AppViewModel) {
             Column(modifier = Modifier.weight(1f)) {
                 MxSectionLabel(
                     stringResource(R.string.rules_title),
-                    help = stringResource(R.string.rules_footer),
+                    // 试匹配说明一并收进 ?（0.8.2）
+                    help = stringResource(R.string.rules_footer) + "\n\n" +
+                        stringResource(R.string.rules_try_match_note),
                 )
             }
             MxButton(
@@ -113,7 +115,7 @@ fun CustomRulesPage(viewModel: AppViewModel) {
         Spacer(Modifier.height(6.dp))
         Text(
             when {
-                tryHost.isBlank() -> stringResource(R.string.rules_try_match_note)
+                tryHost.isBlank() -> ""
                 tryResult == null -> stringResource(R.string.rules_try_match_miss)
                 else -> stringResource(
                     R.string.rules_try_match_hit,

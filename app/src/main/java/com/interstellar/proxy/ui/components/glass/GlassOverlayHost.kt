@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
@@ -140,7 +141,11 @@ private fun GlassOverlayPanel(
     androidx.compose.runtime.LaunchedEffect(entry.id) {
         progress.animateTo(1f, tween(220))
     }
-    val shape = RoundedCornerShape(16.dp)
+    // 圆角/投影/描边与魔方 GlassConfirmDialog 同值（28dp、
+    // 投影10 深0.22/浅0.10、描边深白0.10/浅黑0.07）；压暗幕
+    // 两边同为黑0.36（深浅模式一致），0.8.2 对齐统一。
+    val shape = RoundedCornerShape(28.dp)
+    val dark = scheme.surfaceContainer.luminance() < 0.5f
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -191,11 +196,11 @@ private fun GlassOverlayPanel(
                     }
                 }
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 10.dp,
                     shape = shape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.22f),
-                    spotColor = Color.Black.copy(alpha = 0.22f),
+                    ambientColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
+                    spotColor = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
                 )
                 .then(
                     if (backdrop != null) {
@@ -205,7 +210,12 @@ private fun GlassOverlayPanel(
                     },
                 )
                 .clip(shape)
-                .border(1.dp, glassOutlineColor(), shape),
+                .border(
+                    1.dp,
+                    if (dark) Color.White.copy(alpha = 0.10f)
+                    else Color.Black.copy(alpha = 0.07f),
+                    shape,
+                ),
         ) {
             entry.content()
         }

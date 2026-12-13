@@ -79,7 +79,9 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
         ) {
             MxSectionLabel(
                 stringResource(R.string.dns_title),
-                help = stringResource(R.string.dns_footer),
+                // 预设说明一并收进 ?（0.8.2），页内不留说明段落
+                help = stringResource(R.string.dns_presets_hint) + "\n\n" +
+                    stringResource(R.string.dns_footer),
             )
             Text(
                 stringResource(R.string.dns_presets_title),
@@ -106,11 +108,6 @@ fun DnsOverridesPage(viewModel: AppViewModel) {
                     )
                 }
             }
-            Text(
-                stringResource(R.string.dns_presets_hint),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 11.sp,
-            )
             if (entries.isEmpty()) {
                 MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                     Text(

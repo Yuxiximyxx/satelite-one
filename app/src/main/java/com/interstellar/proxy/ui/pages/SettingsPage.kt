@@ -1059,7 +1059,8 @@ fun AdvancedSettingsPage(
         MxCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
             PrefNavRow(
                 title = stringResource(R.string.settings_battery_title),
-                desc = if (batteryIgnored) {
+                // 说明收进 ?（0.8.2），副标题只留状态值（value）
+                help = if (batteryIgnored) {
                     stringResource(R.string.settings_battery_desc_ignored)
                 } else {
                     stringResource(R.string.settings_battery_desc_request)
